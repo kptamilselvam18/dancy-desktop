@@ -1,0 +1,74 @@
+<style>
+#brief{scroll-margin-top:130px}.brgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+#brief article{border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0;overflow-wrap:anywhere}
+#brief .brline{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+#brief .brentry{padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+#brief small{display:block;color:var(--muted);font-size:12px;margin:3px 0}
+#brief .brscore{font-weight:750;font-size:32px;letter-spacing:-1px;color:var(--accent)}
+#brief progress{height:9px;width:100%;accent-color:var(--accent)}
+#brief summary{cursor:pointer;color:var(--accent);font-weight:600}
+#brief .brlist{max-height:290px;overflow:auto;padding-right:6px}
+#brief h3{margin:0 0 10px}#brief .brentry a{font-weight:500}
+@media(max-width:780px){.brgrid{grid-template-columns:1fr}}
+</style>
+<section class="card" id="brief" data-symbol="{{ brief.sym }}">
+<div class="brline"><h2>Business review</h2><a href="/coverage/">All stock reviews</a>{% if brief.report %}<a href="{{ brief.report.url }}" target="_blank" rel="noopener">FY {{ brief.report.year }} annual report · {{ brief.report.status }}</a>{% endif %}<a class="small" href="/lab/?tab=data&kind=documents&q={{ brief.sym|urlencode }}">Company filings ↗</a></div>
+<div class="brline" style="margin:12px 0;padding:12px;background:var(--bg);border-radius:10px">{% for label,val in brief.summary %}<div><small>{{ label }}</small><b>{% if val != None %}{{ val|floatformat:"-2" }}{% else %}—{% endif %}</b></div>{% endfor %}</div>
+<div class="brgrid">
+<article><h3>Fundamental score · {{ brief.total }} checks</h3>
+<div class="brline"><span class="brscore">{% if brief.score != None %}{{ brief.score|floatformat:"-1" }} / 100{% else %}Insufficient data{% endif %}</span><span class="small muted">{{ brief.known }} of {{ brief.total }} metrics available</span></div>
+{% if brief.score != None %}<progress max="100" value="{{ brief.score }}" aria-label="Fundamental score"></progress>{% endif %}
+<small>{{ brief.stamp }}</small>
+<p class="small">{{ brief.points }} passed. Equal weight per available test, minimum {{ brief.minimum }}. Missing values are excluded. Scores with fewer than {{ brief.total }} inputs are partial. General thresholds may be unsuitable for financial firms.</p>
+<details><summary>View calculation</summary>
+{% for label,limit,v,ok in brief.tests %}<div class="brentry brline"><span>{{ label }}<small>{{ limit }}</small></span><b class="{{ ok|yesno:'up,down,muted' }}">{% if v != None %}{{ v|floatformat:"-2" }} · {% endif %}{{ ok|yesno:"Pass,Fail,Unknown" }}</b></div>{% endfor %}
+</details></article>
+<article><div class="brline"><h3>Major customers</h3><a class="small" href="/lab/?tab=data&kind=customers&q={{ brief.sym|urlencode }}">Import CSV</a></div>
+<small>Share of revenue · Groups and named clients can overlap.</small>
+<div class="brlist">{% for r in brief.customers %}<div class="brentry"><div class="brline"><b>{{ r.customer }}</b><b>{% if r.share_pct != None %}{{ r.share_pct|floatformat:"-2" }}%{% else %}Share unavailable{% endif %}</b></div>
+<small>{{ r.basis }} · {{ r.date }} · <a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.source }}</a></small></div>
+{% empty %}<p class="muted small">No verified share saved. Annual reports are checked in the background when desktop refresh is enabled.</p>{% endfor %}</div></article>
+<article><div class="brline"><h3>Future plans</h3><a class="small" href="/lab/?tab=data&kind=plans&q={{ brief.sym|urlencode }}">Import CSV</a></div>
+<small>Management targets may change.</small>
+<div class="brlist">{% for r in brief.plans %}<div class="brentry"><b>{{ r.title }}</b><div>{{ r.target }}</div><small>{{ r.date }} · <a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.source }} ↗</a></small></div>{% empty %}<p class="small muted">No sourced targets saved.</p>{% endfor %}
+</div><div id="brsignals" hidden><h3>Related NSE announcements</h3></div>
+</article>
+<article><div class="brline"><h3>Company news</h3><button type="button" class="btn outline" id="brrefresh">Check feeds</button></div>
+<small id="brstate" aria-live="polite">Checking company feeds…</small>
+<div class="brlist"><div id="brnews"></div>
+{% for r in brief.news %}<div class="brentry"><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a><small>{{ r.date }} · {{ r.source }} · Saved</small></div>{% endfor %}</div>
+</article>
+</div>
+<article style="margin-top:16px"><div class="brline"><h3>Exchange filings</h3><a href="/research/?tab=events&q={{ brief.sym|urlencode }}">Check NSE announcements</a></div>
+<div class="brlist"><div id="brfiles"></div>{% for r in brief.files %}<div class="brentry"><a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a><small>{{ r.date }} · {{ r.source }} · {{ r.category }}</small></div>{% empty %}<small id="nofiles">No saved filings yet.</small>{% endfor %}</div></article>
+</section>
+<script>
+(()=>{
+ const root=document.getElementById('brief'),btn=document.getElementById('brrefresh'),state=document.getElementById('brstate');
+ function show(id,rows){
+ const dest=document.getElementById(id);
+ dest.querySelectorAll('.brentry').forEach(n=>n.remove());
+ dest.hidden=!rows.length;
+ for(const n of rows){
+ const item=document.createElement('div'),a=document.createElement('a'),s=document.createElement('small');
+ item.className='brentry';a.href=n.url;a.target='_blank';a.rel='noopener';a.textContent=n.title;
+ s.textContent=[n.date,n.source].filter(Boolean).join(' · ');item.append(a,s);dest.append(item)
+ }}
+ async function check(){
+ btn.disabled=true;state.textContent='Checking feeds…';
+ try{
+ const res=await fetch('/brief/'+encodeURIComponent(root.dataset.symbol)+'/',{signal:AbortSignal.timeout(30000)});
+ if(!res.ok)throw Error();
+ const data=await res.json();
+ show('brsignals',data.signals);
+ const linked=new Set([...root.querySelectorAll('#brfiles ~ .brentry a')].map(a=>a.href));
+ show('brfiles',(data.files||[]).filter(n=>!linked.has(n.url)));
+ if(data.files?.length)document.getElementById('nofiles')?.remove();
+ const saved=new Set([...root.querySelectorAll('#brnews ~ .brentry a')].map(a=>a.href));
+ show('brnews',data.news.filter(n=>!saved.has(n.url)));
+ state.textContent=(data.news.length||data.files?.length)?'NSE and Yahoo · 30-minute cache · Google News fallback · 6-hour cache':'No feed results. Providers may be unavailable.';
+ }catch{state.textContent='News feed unavailable. Saved stories remain below.'}finally{btn.disabled=false}
+ }
+ btn.onclick=check;check()
+})();
+</script>

@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block title %}Explore sectors | DancY{% endblock %}
+{% block content %}
+<div class="card"><h1>Explore by sector</h1><p><a href="/stocks/">Browse all NSE stocks, including those without sector data →</a></p>
+  <div class="chips">{% for g in groups %}<a class="chip{% if g.sector == sector %} on{% endif %}" href="?sector={{ g.sector|urlencode }}">{{ g.sector }} <span class="muted">{{ g.n }}</span></a>
+  {% empty %}<p class="muted">No data yet. Run <code>python manage.py refresh_snapshots</code>.</p>{% endfor %}</div>
+</div>
+{% if sector %}<div class="card"><h2>{{ sector }}</h2><div class="scroll"><table class="tbl data">
+<thead><tr><th>Name</th><th class="r">CMP Rs</th><th class="r">Mar Cap Cr</th><th class="r">P/E</th><th class="r">ROE %</th><th class="r">ROCE %</th><th class="r">Div Yld %</th><th class="r">Sales Gr 3Y %</th></tr></thead><tbody>
+{% for s in snaps %}<tr><td><a href="/company/{{ s.company.symbol }}/">{{ s.company.name }}</a></td><td class="r">{{ s.current_price|num }}</td><td class="r">{{ s.market_cap|num }}</td><td class="r">{{ s.pe|num }}</td><td class="r">{{ s.roe|num }}</td><td class="r">{{ s.roce|num }}</td><td class="r">{{ s.dividend_yield|num }}</td><td class="r">{{ s.sales_growth_3y|num }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% endif %}
+{% endblock %}

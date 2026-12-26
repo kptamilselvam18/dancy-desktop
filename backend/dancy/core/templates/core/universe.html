@@ -1,0 +1,22 @@
+{% extends 'core/base.html' %}
+{% block title %}All stock reviews | DancY{% endblock %}
+{% block content %}
+<section class="card coveragepage" style="margin-top:20px">
+<a href="/#updates" class="btn outline" style="float:right">Update all stocks</a><h1>Business reviews · {{ total }} listings</h1>
+<p class="muted">Select a category to see stocks with saved data. Dates vary by company. All six means each category has at least one result. Check the input count and saved date for completeness. Customer coverage includes aggregate disclosures.</p>
+<div style="display:flex;gap:9px;flex-wrap:wrap">
+<a class="btn outline" href="/coverage/">All {{ total }}</a>
+<a class="btn outline" href="?kind=snapshot">Snapshots · {{ snapshots }}</a>
+<a class="btn outline" href="?kind=complete">All categories · {{ complete }}</a><a class="btn outline" href="?kind=missing">Missing data</a>
+<a class="btn outline" href="?kind=score">Scored · {{ counts.0 }}</a>
+<a class="btn outline" href="?kind=full">15/15 inputs · {{ full }}</a>
+<a class="btn outline" href="?kind=partial">10–14 inputs · {{ partial }}</a>
+<a class="btn outline" href="?kind=customers">Customers · {{ counts.1 }}</a>
+<a class="btn outline" href="?kind=plans">Plans · {{ counts.2 }}</a>
+<a class="btn outline" href="?kind=documents">News · {{ counts.3 }}</a> <a class="btn outline" href="?kind=filings">Filings · {{ counts.4 }}</a></div>
+<details class="feedinfo"><summary>Collection status</summary><p class="muted small">Integrated filings · {{ integrated_job.value.status|default:"Waiting for refresh" }}<br>Filing archive · {{ filing_job.value.status|default:"Waiting for refresh" }}<br>News checks · {{ newschecked }} / {{ total }} · {{ newsjob.value.status|default:"Waiting for desktop refresh" }}<br>Annual reports · {{ checked }} / {{ total }} · {{ job.value.status|default:"Waiting for desktop refresh" }} {{ job.updated }} · Explicit matches only. Read the linked page to confirm the reporting period. A dash means no saved data.</p></details>
+<form><input name="q" value="{{ q }}" style="padding:10px;border:1px solid var(--line);border-radius:8px" placeholder="Company or symbol"><input type="hidden" name="kind" value="{{ kind }}"> <button class="btn">Search</button> <a href="?export=1&kind={{ kind }}&q={{ q|urlencode }}">Export matching stocks to Excel</a></form>
+<div class="scroll"><table class="tbl"><thead><tr><th>Company</th><th>Snapshot saved</th><th>Score / 100</th><th>Customers</th><th>Plans</th><th>News</th><th>Filings</th><th>Annual report</th></tr></thead>
+<tbody>{% for sym,name,score,customers,plans,news,files,status,stamp,known in page %}<tr><td><a href="/financials/{{ sym|urlencode }}/?live=1#brief">{{ sym }}</a><br><small class="muted">{{ name }}</small></td><td>{{ stamp|default:"—" }}</td><td>{{ score|default_if_none:"—" }}<br><small class="muted">{{ known }}/15 inputs</small></td><td>{{ customers|yesno:"✓,—" }}</td><td>{{ plans|yesno:"✓,—" }}</td><td>{{ news|yesno:"✓,—" }}</td><td>{{ files|yesno:"✓,—" }}</td><td>{{ status }}</td></tr>{% endfor %}</tbody></table></div>
+{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}&kind={{ kind }}&q={{ q|urlencode }}">Previous</a>{% endif %} {{ page.number }} / {{ page.paginator.num_pages }} {% if page.has_next %}<a href="?page={{ page.next_page_number }}&kind={{ kind }}&q={{ q|urlencode }}">Next</a>{% endif %}
+</section>{% endblock %}

@@ -1,0 +1,18 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block title %}All NSE stocks | DancY{% endblock %}
+{% block content %}
+<section class="card">
+<h1>All NSE stocks</h1>
+<p>{{ total }} saved listings · {{ ready }} with snapshots · {{ missing }} awaiting data</p>
+<p class="muted">Saved listings may include inactive symbols. Financial screens use available snapshots only. <a href="/desk/insights/">View company insights</a> · <a href="/#updates">Manage automatic updates</a></p>
+<form style="display:flex;gap:10px;flex-wrap:wrap">
+<input type="search" name="q" value="{{ q }}" placeholder="Symbol, company or ISIN" style="padding:10px;min-width:220px">
+<select name="status" aria-label="Data coverage"><option value="">All listings</option><option value="ready" {% if status == 'ready' %}selected{% endif %}>With snapshots</option><option value="missing" {% if status == 'missing' %}selected{% endif %}>Awaiting data</option></select>
+<button class="btn">Search</button><a class="chip" href="/stocks/">Reset</a></form>
+<p>{{ page.paginator.count }} matches · Page {{ page.number }} of {{ page.paginator.num_pages }}</p>
+<div class="scroll"><table class="tbl data"><thead><tr><th>Symbol</th><th>Company</th><th>Sector</th><th>Price (Rs)</th><th>Market cap (Cr)</th><th>Snapshot</th></tr></thead><tbody>
+{% for c in page %}<tr><td><a href="/company/{{ c.symbol|urlencode }}/">{{ c.symbol }}</a></td><td>{{ c.name }}</td><td>{{ c.sector|default:"—" }}</td>{% if c.snapshot %}<td>{{ c.snapshot.current_price|num }}</td><td>{{ c.snapshot.market_cap|num }}</td><td>{{ c.snapshot.updated_at|date:"d M Y" }}</td>{% else %}<td>—</td><td>—</td><td>Awaiting data</td>{% endif %}</tr>{% empty %}<tr><td colspan="6">No matching stocks.</td></tr>{% endfor %}
+</tbody></table></div>
+<p>{% if page.has_previous %}<a class="chip" href="?q={{ q|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+{% if page.has_next %}<a class="chip" href="?q={{ q|urlencode }}&amp;status={{ status|urlencode }}&amp;page={{ page.next_page_number }}">Next →</a>{% endif %}</p>
+</section>{% endblock %}

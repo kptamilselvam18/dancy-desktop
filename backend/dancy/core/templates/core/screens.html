@@ -1,0 +1,28 @@
+{% extends 'core/base.html' %}
+{% block title %}Stock screens | DancY{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Create a stock screen</h1><a class="chip" href="/screen/raw/?q=sales_yoy_pct%20%3E%2015%20AND%20profit_yoy_pct%20%3E%2020">Quarterly growth</a>
+<div class="chips"><a class="chip" href="/desk/">Custom ratios &amp; columns</a><a class="chip" href="/screen/raw/?q=roe%20%3E%2020%20AND%20debt_to_equity%20%3C%200.5">High ROE, low debt</a><a class="chip" href="/screen/raw/?q=current_price%20%3E%20high_52w%20*%200.95">Near 52-week high</a><a class="chip" href="/screen/raw/?q=sales_growth%20%3E%2020%20AND%20profit_growth%20%3E%2020">Growth above 20%</a></div>
+  <p class="muted">Write a query using financial parameters. Example: <code>Market Capitalization &gt; 500 AND Price to earning &lt; 15 AND Return on capital employed &gt; 22</code></p>
+  <form action="{% url 'screen' %}" method="get">
+    <textarea name="q" rows="4" class="query" placeholder="Return on equity > 20 AND Debt to equity < 0.5" data-query></textarea>
+    <button class="btn">Run this query</button>
+  </form>
+  {% include 'core/_metric_help.html' %}
+</div>
+<div class="grid2">
+  <div class="card"><h2>Popular screens</h2><ul class="list">
+    {% for slug, name, desc, q in presets %}<li><a href="{% url 'preset-screen' slug %}"><b>{{ name }}</b></a><br><span class="muted small">{{ desc }}</span></li>{% endfor %}
+  </ul></div>
+  <div class="card">
+    <h2>My screens</h2>
+    {% if user.is_authenticated %}<ul class="list">
+      {% for s in mine %}<li><a href="{% url 'saved-screen' s.pk %}"><b>{{ s.name }}</b></a> {% if s.is_public %}<span class="tag">public</span>{% endif %}<br><code class="small">{{ s.query }}</code></li>
+      {% empty %}<li class="muted">No saved screens yet. Run a query, then save it.</li>{% endfor %}</ul>
+    {% else %}<p class="muted"><a href="{% url 'login' %}">Log in</a> to save your screens.</p>{% endif %}
+    {% if public %}<h2>Shared by investors</h2><ul class="list">
+      {% for s in public %}<li><a href="{% url 'saved-screen' s.pk %}">{{ s.name }}</a> <span class="muted small">by {{ s.user.username }}</span></li>{% endfor %}</ul>{% endif %}
+  </div>
+</div>
+{% endblock %}

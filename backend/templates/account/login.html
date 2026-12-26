@@ -1,0 +1,22 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n socialaccount %}
+{% block head_title %}Login{% endblock %}
+{% block content %}
+<h1>Login</h1>
+{% if google_login_available %}
+  <a class="btn google" href="{% provider_login_url 'google' process='login' %}">Continue with Google</a>
+  <p class="muted or">or use your email and password</p>
+{% else %}
+  <div class="flash">Google sign-in is not configured on this deployment yet. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.</div>
+{% endif %}
+<form method="post" action="{% url 'account_login' %}">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {{ redirect_field }}
+  <button class="btn" type="submit">Login</button>
+</form>
+<p class="muted small">
+  <a href="{% url 'account_reset_password' %}">Forgot password?</a> ·
+  New here? <a href="{% url 'account_signup' %}">Create a free account</a>
+</p>
+{% endblock %}

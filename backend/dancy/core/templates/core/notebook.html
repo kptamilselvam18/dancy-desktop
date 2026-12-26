@@ -1,0 +1,11 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<h1>Company notebook</h1>
+<div class="grid2"><section class="card"><h2>Investment notes</h2>
+<form method="post">{% csrf_token %}<label>NSE symbol <input required name="symbol" value="{{ symbol }}" placeholder="TCS" {% if symbol %}readonly{% endif %}></label>
+<p><textarea required class="query" name="body" rows="12" placeholder="Thesis, quarterly changes, risks and source links">{{ current.value.body }}</textarea></p><button class="btn">Save note</button> <a class="chip" href="/notebook/">New note</a></form>
+<p class="muted">One note per company in this profile. Saving replaces the previous note.</p>
+{% if symbol %}<a href="/company/{{ symbol|urlencode }}/">Company</a> · <a href="/research/?tab=events&amp;q={{ symbol|urlencode }}">NSE filings</a> · {% endif %}<a href="/research/?tab=reports">Search reports and ask local AI</a></section>
+<section class="card"><form class="row"><input class="grow" name="q" value="{{ q }}" placeholder="Search notes"><button class="btn">Find</button></form>
+{% for note in notes %}<p><a href="?symbol={{ note.name|urlencode }}"><b>{{ note.name }}</b></a> · {{ note.updated|date:"d M Y" }}</p><div style="overflow-wrap:anywhere">{{ note.value.body|truncatechars:220|linebreaksbr }}</div>{% empty %}<p>No notes to show.</p>{% endfor %}</section></div>
+{% endblock %}

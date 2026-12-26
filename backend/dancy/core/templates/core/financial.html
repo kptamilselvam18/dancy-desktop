@@ -1,0 +1,103 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ name }} · Financials{% endblock %}
+{% block content %}
+<style>
+.fin{--sea:#087a72;--tint:color-mix(in srgb,#14b8a6 10%,var(--card));font-variant-numeric:tabular-nums;padding-top:20px}
+.fin .card{padding:22px;border-radius:16px;scroll-margin-top:126px;min-width:0}
+.fin .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:750;color:var(--muted)}
+.fin h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.035em}.fin h2{letter-spacing:-.02em;margin:0}
+.fin .finrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fin .between{justify-content:space-between}
+.fin nav{position:sticky;top:60px;z-index:8;display:flex;gap:20px;white-space:nowrap;overflow:auto;background:var(--bg);padding:14px 2px;font-size:13px;font-weight:600}
+.fin nav a{color:var(--muted)}.fin nav a:hover{color:var(--accent)}
+.fin .switch{display:flex;flex-wrap:wrap;background:var(--chip);border-radius:10px;padding:4px;gap:3px}.fin .switch a{padding:6px 12px;font-size:13px;color:var(--muted);border-radius:7px}.fin .switch .active{background:var(--card);box-shadow:var(--shadow);color:var(--accent);font-weight:650}
+.fin .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:16px 0}
+.fin .tile{border:1px solid var(--line);background:var(--card);border-radius:13px;padding:15px 18px}.fin .tile strong{display:block;font-size:24px;letter-spacing:-.025em;margin:4px 0}
+.fin .pane{overflow:auto;margin:14px 0 4px;max-height:65vh}
+.fin table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.fin td,.fin th{padding:11px 13px;white-space:nowrap;text-align:right;border-bottom:1px solid var(--line);background:var(--card)}
+.fin th{font-weight:600;color:var(--muted);position:sticky;top:0;z-index:2;background:var(--bg)}
+.fin tr>:first-child{position:sticky;left:0;text-align:left;z-index:1;max-width:clamp(135px,30vw,310px);white-space:normal;min-width:135px;box-shadow:1px 0 var(--line)}
+.fin th:first-child{z-index:3}.fin .focus td,.fin .highlight td{background:var(--tint);font-weight:650}
+.fin tr:hover td,.fin .delta td{background:var(--chip)}.fin .delta{font-size:12px;color:var(--muted)}
+.fin .group td{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);background:var(--bg)}
+.fin .empty{background:var(--bg);border-radius:10px;padding:14px 16px;margin-top:12px;color:var(--muted);font-size:13px}
+.fin summary,.fin button{cursor:pointer}.fin summary{font-weight:600;color:var(--accent);font-size:14px}
+.fin .expand{border:0;padding:0;background:transparent;color:inherit;text-align:left;font:inherit}.fin .expand:before{content:'+';color:var(--accent);display:inline-block;width:18px}.fin .expand[aria-expanded=true]:before{content:'−'}
+.fin input,.fin textarea{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%}
+.fin small{display:block;font-size:11px;color:var(--muted);font-weight:400}.fin .missing{color:var(--muted)}.fin .pill{border-radius:20px;padding:5px 12px;background:var(--tint);font-size:12px;font-weight:600}
+.fin details{margin:12px 0}.fin [hidden]{display:none!important}.fin .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;padding:10px 0;font-size:13px}
+@media(max-width:650px){.fin .card{padding:13px}.fin .tiles{grid-template-columns:1fr 1fr}.fin .tile{padding:10px}.fin .tile strong{font-size:19px}.fin td,.fin th{padding:9px 8px}.fin nav{top:60px}}
+</style>
+<div class="fin">
+<header class="finrow between">
+<div><div class="eyebrow">{% if ref %}Transport services &nbsp; / &nbsp; Shipping{% else %}{{ c.sector|default:"NSE" }} &nbsp; / &nbsp; {{ c.industry|default:sym }}{% endif %}</div>
+<h1>{{ name }}</h1>
+<div class="finrow small muted">{% if ref %}<span class="pill">User-supplied snapshot</span> Offshore vessels &amp; port services · 1 index, name unavailable{% else %}<a href="/company/{{ sym|urlencode }}/">Company overview</a> {{ sym }} {% if c.in_nifty500 %}· Nifty 500{% endif %}{% if archive %} · Saved {{ archive.updated|date:"d M Y" }}{% endif %}{% endif %}</div></div>
+<div class="finrow"><a href="#import" class="btn outline">Import</a><a class="btn" href="?{{ params }}&basis={{ basis }}&export=1">Export Excel ↓</a></div>
+</header>
+<div class="tiles">{% for label,value,unit in tiles %}<div class="tile"><span class="eyebrow">{{ label }}</span><strong>{{ value }}</strong><small>{{ unit }}</small></div>{% endfor %}</div>
+<nav><a href="#brief">Business review</a><a href="#peers">Peers</a><a href="#results">Results</a><a href="#profit_loss">Profit &amp; loss</a><a href="#balance_sheet">Balance sheet</a><a href="#cash_flow">Cash flows</a><a href="#ratios">Ratios</a><a href="#insights">Insights</a><a href="#related">Related parties</a><a href="#actions">Actions</a></nav>
+{% include 'core/brief.html' %}
+<section id="peers" class="card">
+<div class="finrow between"><h2>Peer comparison</h2><div class="finrow"><button class="btn outline" id="edit">Edit columns</button><button class="btn outline" id="detail">Detailed comparison</button></div></div>
+<p class="muted small">{% if ref %}Supplied figures · Reporting periods may differ. ABS Marine reports half yearly.{% else %}<a href="/lab/?tab=data&kind=kpis&q={{ sym|urlencode }}">Add operating metrics</a> · Saved company snapshots · Latest available periods vary.{% endif %} Median excludes additional peers and missing values.</p>
+<div id="choices" class="grid" hidden>{% for col,u in cols %}<label><input type="checkbox" checked data-i="{{ forloop.counter }}"> {{ col }}</label>{% endfor %}</div>
+<div class="pane"><table id="peergrid"><thead><tr><th>Company<small>{{ core }} direct peers</small></th>{% for col,u in cols %}<th>{{ col }}<small>{{ u }}</small></th>{% endfor %}</tr></thead>
+<tbody>{% for s,n,vs in peers %}{% if forloop.counter0 == core %}<tr class="group"><td>Other companies</td>{% for col in cols %}<td></td>{% endfor %}</tr>{% endif %}
+<tr {% if s == sym %}class="focus"{% endif %}><td>{{ n }}</td>{% for v in vs %}<td {% if v == '—' %}class="missing"{% endif %}>{{ v }}</td>{% endfor %}</tr>{% endfor %}
+<tr class="highlight"><td>Median · {{ core }} co.</td>{% for v in median %}<td>{{ v }}</td>{% endfor %}</tr></tbody></table></div>
+<form class="finrow"><input type="hidden" name="basis" value="{{ basis }}">{% if not ref %}<input type="hidden" name="live" value="1">{% endif %}<input name="add" placeholder="NSE symbols, comma separated" value="{{ add }}" size="30"><button class="btn outline">+ Add peer</button></form>
+<div id="transpose" class="pane" hidden></div></section>
+<section id="results" class="card"><div class="finrow between"><h2>Financial statements</h2><div class="switch">
+{% if not ref %}<a class="{% if basis == 'archive' %}active{% endif %}" href="?{{ params }}&basis=archive#results">Saved data</a>{% endif %}
+<a class="{% if basis == 'consolidated' %}active{% endif %}" href="?{{ params }}&basis=consolidated#results">Consolidated</a><a class="{% if basis == 'standalone' %}active{% endif %}" href="?{{ params }}&basis=standalone#results">Standalone</a></div></div>
+<div class="small muted">₹ crore unless indicated · {% if basis == 'archive' %}Provider basis unspecified{% else %}{{ basis|title }}{% endif %} · Expand a row to see absolute changes from the previous column. A dash indicates unavailable data.</div></section>
+{% for t in sections %}
+{% if t.key == 'year' %}<section class="card" id="insights"><div class="finrow between"><h2>Operating insights</h2><div class="finrow"><button class="btn" id="annual">Yearly</button><button class="btn outline" id="quarterly">Quarterly</button></div></div>
+<p class="small muted">Only reported values appear here. Company-level highlights without a date are excluded from the time series.</p>
+<details><summary>Flag an error</summary><form method="post" class="finrow">{% csrf_token %}<textarea name="flag" placeholder="Metric, date and correction" rows="2">{{ flag.value.note }}</textarea><button class="btn outline">Save local note</button></form></details></section>{% endif %}
+{% if t.title %}
+<section class="card" id="{{ t.key }}" {% if t.key == 'quarter' %}hidden{% endif %}>
+<div class="finrow between"><h2>{{ t.title }}</h2>
+{% if t.key == 'profit_loss' %}<div class="finrow"><a href="#forecast">Forecast</a><a href="#related">Related parties</a></div>{% elif t.key == 'balance_sheet' %}<a href="#actions">Corporate actions</a>{% endif %}</div>
+{% if t.key == 'half' and derived %}<small>Calculated from two consecutive quarters ending in March or September. Margin uses combined profit and sales.</small>{% endif %}
+{% if t.rows %}<div class="pane"><table><thead><tr><th>Metric</th>{% for date in t.dates %}<th>{{ date }}</th>{% endfor %}</tr></thead><tbody>
+{% for label,vs,deltas in t.rows %}
+<tr {% if label == 'Net Profit' or label == 'Total Assets' or label == 'Operating Profit' or label == 'Free Cash Flow' %}class="highlight"{% endif %}><td>{% if t.key == 'actions' or t.key == 'related' %}{{ label }}{% else %}<button class="expand" aria-expanded="false">{{ label }}</button>{% endif %}</td>{% for v in vs %}<td {% if v == '—' %}class="missing"{% endif %}>{{ v }}{% if '%' in label and v != '—' %}%{% endif %}</td>{% endfor %}</tr>
+<tr hidden class="delta"><td>Change {% if '%' in label %}(pp){% endif %}</td>{% for v in deltas %}<td>{{ v }}</td>{% endfor %}</tr>
+{% endfor %}
+{% if t.key == 'half' or t.key == 'quarters' %}<tr><td>Raw PDF</td>{% for url in t.pdfs %}<td>{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">PDF ↗</a>{% else %}—{% endif %}</td>{% endfor %}</tr>{% endif %}</tbody></table></div>
+{% if t.sources %}<div class="muted small">Sources · {{ t.sources|join:", " }}</div>{% endif %}
+{% else %}<div class="empty">No records for this view. <a href="#import">Import {{ t.key }} data</a></div>{% endif %}
+{% if t.key == 'profit_loss' %}
+{% if growth %}<div class="tiles">{% for title,pairs in growth %}<div class="tile"><h3>{{ title }}</h3>{% for label,v in pairs %}<div class="finrow between small"><span class="muted">{{ label }}</span><b>{{ v }}{% if v != '—' %}%{% endif %}</b></div>{% endfor %}</div>{% endfor %}</div>{% endif %}
+<details id="forecast"><summary>Forecast · Sales and operating profit</summary><p class="small muted">One-year scenario based on your assumptions. Starting sales use the last available P&amp;L column.</p>
+<form class="finrow" id="model"><label>Sales ₹ cr <input type="number" step="any" min="0" required value="{{ sales|default_if_none:'' }}"></label><label>Growth % <input type="number" step="any" min="-100" required></label><label>OPM % <input type="number" step="any" required></label><button class="btn">Calculate</button></form><output id="projection"></output></details>
+{% endif %}</section>{% endif %}
+{% endfor %}
+<section id="import" class="card"><h2>Import company data</h2><p class="small">Choose a <a href="?sample=1">CSV template</a> for {{ name }}. Each row updates one observation in the selected basis. Use consolidated or standalone, dates like Mar 2026 or TTM, and percentages as 21 for 21%. Include a source. PDF links are optional and must use HTTPS.</p><code>{{ header }}</code>
+<p class="small muted">Sections · {% for t in sections %}{{ t.key }} {% endfor %}</p><form class="finrow" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="file" accept=".csv" required name="file"><button class="btn">Import CSV</button></form></section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(()=>{
+const el=id=>document.getElementById(id), grid=el('peergrid'), boxes=[...el('choices').querySelectorAll('input')];
+el('edit').onclick=()=>el('choices').hidden=!el('choices').hidden;
+function columns(){for(const row of grid.rows)for(const box of boxes)row.cells[box.dataset.i].hidden=!box.checked}
+for(const b of boxes){const key='financial.column.'+grid.rows[0].cells[b.dataset.i].textContent;b.checked=localStorage.getItem(key)!=='off';b.onchange=()=>{localStorage.setItem(key,b.checked?'on':'off');columns()}}
+columns();
+el('detail').onclick=()=>{
+const dest=el('transpose');dest.hidden=!dest.hidden;if(dest.hidden)return;
+const table=document.createElement('table');
+for(let i=0;i<grid.rows[0].cells.length;i++){
+ const tr=table.insertRow();for(const r of grid.rows){if(r.classList.contains('group'))continue;const cell=tr.insertCell();cell.textContent=r.cells[i].firstChild.textContent}
+}
+dest.replaceChildren(table);dest.scrollIntoView({block:'nearest'})};
+for(const b of document.querySelectorAll('.expand'))b.onclick=()=>{let r=b.closest('tr').nextElementSibling;r.hidden=!r.hidden;b.setAttribute('aria-expanded',String(!r.hidden))};
+for(const id of ['annual','quarterly'])el(id).onclick=()=>{const a=id==='annual';el('year').hidden=!a;el('quarter').hidden=a;el('annual').classList.toggle('outline',!a);el('quarterly').classList.toggle('outline',a)};
+document.querySelector('a[href="#forecast"]').onclick=()=>el('forecast').open=true;
+el('model').onsubmit=e=>{e.preventDefault();const [base,g,m]=[...e.target.querySelectorAll('input')].map(i=>Number(i.value));let s=base*(1+g/100);el('projection').textContent='Projected sales ₹'+s.toFixed(2)+' cr · Operating profit ₹'+(s*m/100).toFixed(2)+' cr'};
+})();
+</script>
+{% endblock %}

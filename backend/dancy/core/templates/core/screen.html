@@ -1,0 +1,78 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block title %}{{ title }} | DancY{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ title }}</h1>{% if desc %}<p class="muted">{{ desc }}</p>{% endif %}
+  <form method="get">
+    <textarea name="q" rows="3" class="query" data-query>{{ q }}</textarea>
+    <p><select name="industry" aria-label="Industry" style="max-width:45%;padding:8px"><option value="">All industries</option>{% for i in industries %}<option {% if i == industry %}selected{% endif %}>{{ i }}</option>{% endfor %}</select>
+<select name="list" aria-label="Watchlist" style="padding:8px"><option value="">All watchlists and stocks</option>{% for w in lists %}<option value="{{ w.pk }}" {% if watch.pk == w.pk %}selected{% endif %}>{{ w.name }}</option>{% endfor %}</select></p>
+    <button class="btn">Run this query</button>
+    <a class="chip" href="/desk/#columns">Edit columns</a>
+    {% if q and not watch %}<a class="chip" href="/desk/?expr={{ q|urlencode }}&amp;industry={{ industry|urlencode }}#alerts">Alert on matches</a>{% endif %}
+    {% if count %}<a class="btn outline" href="?q={{ q|urlencode }}&amp;industry={{ industry|urlencode }}&amp;list={{ watch.pk }}&amp;group={{ group }}&amp;sort={{ sort }}&order={{ order }}&export=csv">CSV</a><a class="btn outline" href="?q={{ q|urlencode }}&amp;industry={{ industry|urlencode }}&amp;list={{ watch.pk }}&amp;group={{ group }}&amp;sort={{ sort }}&amp;order={{ order }}&amp;export=xlsx">Excel</a>{% endif %}
+  </form>
+  {% include 'core/_metric_help.html' %}
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  {% if q and not error %}
+  <details class="help"><summary>Save to My desk with filters</summary>
+  <form method="post" action="/desk/">{% csrf_token %}<input type="hidden" name="kind" value="screen"><input type="hidden" name="expr" value="{{ q }}"><input type="hidden" name="industry" value="{{ industry }}"><input type="hidden" name="list" value="{{ watch.pk }}"><input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="order" value="{{ order }}"><input required name="name" placeholder="Screen name"><button class="btn">Save</button></form>
+  </details>{% endif %}
+  {% if user.is_authenticated and q and not error %}
+  <details class="help"><summary>Save this query (filters are separate)</summary>
+    <form method="post" action="{% url 'save-screen' %}" class="saveform">{% csrf_token %}
+      <input type="hidden" name="query" value="{{ q }}">
+      <input name="name" placeholder="Screen name" required value="{% if saved %}{{ saved.name }}{% endif %}">
+      <input name="description" placeholder="Description (optional)">
+      <label class="small"><input type="checkbox" name="is_public"> Share publicly</label>
+      <button class="btn sm">Save</button></form></details>
+  {% endif %}
+  {% if saved and saved.user == user %}<form method="post" action="{% url 'delete-screen' saved.pk %}" class="inline">{% csrf_token %}<button class="linkbtn danger small">Delete this screen</button></form>{% endif %}
+</div>
+{% if q and not error %}
+<div class="card">
+  <h2>Screening {{ universe }} NSE listings</h2>
+  <div class="chips">
+  {% for key,label,n in groups %}
+    <a class="chip{% if key == group %} on{% endif %}" href="?q={{ q|urlencode }}&amp;industry={{ industry|urlencode }}&amp;list={{ watch.pk }}&amp;group={{ key }}&amp;sort={{ sort }}&amp;order={{ order }}">{{ label }} · {{ n }}</a>
+  {% endfor %}
+  </div>
+  <p class="muted small">Results use stored financials. Stocks without enough data to decide appear under Insufficient data.</p>
+  <p id="syncStatus" role="status">{{ coverage.refresh.message }}</p>
+  {% if coverage.refresh.running %}
+  <script>
+  (function(){
+    const el=document.getElementById('syncStatus'), box=document.querySelector('[data-query]');
+    const start=box.value;
+    async function poll(){
+      try{
+        const r=await fetch('/api/screen/progress/',{cache:'no-store'});
+        if(!r.ok) throw Error();
+        const x=await r.json();
+        el.textContent=x.message || ('Background refresh · '+x.updated+' updated · '+x.queued+' queued');
+        if(x.running) setTimeout(poll,5000);
+        else if(x.updated && !x.message && start===box.value && !document.querySelector('details[open]')) location.reload();
+        else if(x.updated) el.textContent+=' · Run the query again to see updates.';
+      }catch(e){el.textContent='Refresh status unavailable.'}
+    }
+    poll();
+  })();
+  </script>
+  {% endif %}
+  <div class="scroll"><table class="tbl data">
+    <thead><tr><th>S.No.</th><th>Name</th><th>Query result</th><th>Snapshot</th>
+      {% for k, label, unit in cols %}<th class="r"><a href="?q={{ q|urlencode }}&amp;industry={{ industry|urlencode }}&amp;list={{ watch.pk }}&amp;group={{ group }}&amp;sort={{ k }}&order={% if sort == k and order == 'desc' %}asc{% else %}desc{% endif %}">{{ label }}{% if unit %} {{ unit }}{% endif %}{% if sort == k %} {% if order == 'desc' %}▼{% else %}▲{% endif %}{% endif %}</a></th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for sym, name, vals, outcome, stamp in page.table %}
+      <tr><td>{{ page.start_index|add:forloop.counter0 }}</td><td><a href="/company/{{ sym }}/">{{ name }}</a></td><td>{% if outcome == "matches" %}Match{% elif outcome == "excluded" %}No match{% else %}Insufficient data{% endif %}</td><td>{{ stamp|date:"d M Y"|default:"—" }}</td>
+      {% for v in vals %}<td class="r">{{ v|num }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% if page.has_other_pages %}<div class="pager">
+    {% if page.has_previous %}<a href="?q={{ q|urlencode }}&amp;industry={{ industry|urlencode }}&amp;list={{ watch.pk }}&amp;group={{ group }}&amp;sort={{ sort }}&order={{ order }}&page={{ page.previous_page_number }}">← Prev</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?q={{ q|urlencode }}&amp;industry={{ industry|urlencode }}&amp;list={{ watch.pk }}&amp;group={{ group }}&amp;sort={{ sort }}&order={{ order }}&page={{ page.next_page_number }}">Next →</a>{% endif %}
+  </div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

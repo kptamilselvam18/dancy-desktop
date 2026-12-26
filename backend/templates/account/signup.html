@@ -1,0 +1,17 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n socialaccount %}
+{% block head_title %}Create account{% endblock %}
+{% block content %}
+<h1>Create account</h1>
+{% if google_login_available %}
+  <a class="btn google" href="{% provider_login_url 'google' process='login' %}">Sign up with Google</a>
+  <p class="muted or">or sign up with an email and password</p>
+{% endif %}
+<form method="post" action="{% url 'account_signup' %}">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {{ redirect_field }}
+  <button class="btn" type="submit">Sign up</button>
+</form>
+<p class="muted small">Have an account? <a href="{% url 'account_login' %}">Login</a></p>
+{% endblock %}

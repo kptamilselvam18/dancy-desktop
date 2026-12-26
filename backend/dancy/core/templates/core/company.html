@@ -1,0 +1,73 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ c.name }} share price | DancY{% endblock %}
+{% block content %}
+<nav class="subnav"><a href="/research/?tab=events&amp;q={{ c.symbol|urlencode }}">NSE filings</a>
+  <a href="/financials/{{ c.symbol|urlencode }}/?live=1">Detailed financials</a><a href="#top">Summary</a><a href="#chart">Chart</a><a href="#analysis">Analysis</a><a href="#brief">Business review</a><a href="/financials/{{ c.symbol|urlencode }}/?live=1#half">Half yearly</a><a href="/financials/{{ c.symbol|urlencode }}/?live=1#insights">Insights</a><a href="#peers">Peers</a>
+  <a href="#quarters">Quarters</a><a href="#profit_loss">Profit &amp; Loss</a><a href="#balance_sheet">Balance Sheet</a>
+  <a href="#cash_flow">Cash Flows</a><a href="#ratios">Ratios</a><a href="#investors">Investors</a><a href="#documents">Documents</a>
+</nav>
+
+<div id="app"  data-symbol="{{ c.symbol }}" data-auth="{{ user.is_authenticated|yesno:'1,0' }}">
+  <section class="card" id="top">
+    <div class="head">
+      <div>
+        <h1 id="name">{{ c.name }}</h1>
+        <div class="price-line"><span id="price" class="price">…</span> <span id="chg"></span>
+          <span class="muted small" id="asof"></span></div>
+        <div class="muted small" id="tags">NSE: {{ c.symbol }}{% if c.isin %} · ISIN {{ c.isin }}{% endif %}</div>
+      </div>
+      <div class="actions">
+        <button class="btn outline" id="watch" hidden>+ Follow</button>
+        <a class="btn outline" href="{% url 'export-csv' c.symbol %}">CSV</a>
+      </div>
+    </div>
+    <div class="cols">
+      <div class="about"><h3>About</h3><p id="about" class="muted">Loading live data…</p></div>
+      <ul class="ratios" id="topRatios"></ul>
+    </div>
+  </section>
+  <details class="card stocktools"><summary>Lists, alerts, notebook and export</summary>{% include 'core/company_tools.html' %}</details>
+{% include 'core/brief.html' %}
+<section class="card" id="chart">
+    <div class="row-between"><h2>Chart</h2>
+      <div class="seg" id="periods">
+        <button data-p="1mo">1M</button><button data-p="6mo">6M</button><button data-p="1y" class="on">1Yr</button>
+        <button data-p="3y">3Yr</button><button data-p="5y">5Yr</button><button data-p="10y">10Yr</button><button data-p="max">Max</button>
+      </div></div>
+    <div class="chart-box"><canvas id="priceChart"></canvas></div>
+    <div class="legend small muted"><span class="k k1"></span>Price <span class="k k2"></span>50 DMA <span class="k k3"></span>200 DMA <span class="k k4"></span>Volume</div>
+  </section>
+
+  <section class="card" id="analysis"><h2>Analysis</h2>
+    <div class="grid2"><div class="pros"><h3>Pros</h3><ul id="pros"></ul></div>
+      <div class="cons"><h3>Cons</h3><ul id="cons"></ul></div></div>
+  </section>
+
+  <section class="card" id="peers"><div class="row-between"><h2>Peer comparison</h2><a class="btn outline" href="/financials/{{ c.symbol|urlencode }}/?live=1#peers">Edit peers &amp; view insights</a></div><div class="muted small" id="peerInfo"></div>
+    <div class="scroll"><table class="tbl" id="peerTable"></table></div></section>
+
+  <section class="card" id="quarters"><h2>Quarterly Results</h2><p class="muted small">Figures in Rs. Crores</p><div class="scroll" data-table="quarters"></div></section>
+  <section class="card" id="profit_loss"><h2>Profit &amp; Loss</h2><p class="muted small">Figures in Rs. Crores</p><div class="scroll" data-table="profit_loss"></div>
+    <div class="growth" id="growth"></div></section>
+  <section class="card" id="balance_sheet"><h2>Balance Sheet</h2><p class="muted small">Figures in Rs. Crores</p><div class="scroll" data-table="balance_sheet"></div></section>
+  <section class="card" id="cash_flow"><h2>Cash Flows</h2><p class="muted small">Figures in Rs. Crores</p><div class="scroll" data-table="cash_flow"></div></section>
+  <section class="card" id="ratios"><h2>Ratios</h2><div class="scroll" data-table="ratios"></div></section>
+
+  <section class="card" id="investors"><h2>Shareholding Pattern</h2><div id="holders" class="holders"></div></section>
+
+  <section class="card" id="documents"><h2>Documents</h2>
+    <div class="grid2"><div><h3>News &amp; Announcements</h3><ul class="list" id="news"></ul></div>
+      <div><h3>Dividends &amp; Splits</h3><ul class="list" id="corpActions"></ul></div></div></section>
+
+  {% if user.is_authenticated %}
+  <section class="card" id="notes"><h2>My notes</h2>
+    <textarea id="noteText" rows="4" placeholder="Private notes on this company"></textarea>
+    <button class="btn sm" id="saveNote">Save note</button> <span class="muted small" id="noteMsg"></span></section>
+  {% endif %}
+</div>
+{% csrf_token %}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% load static %}<script src="{% static 'core/company.js' %}"></script>
+{% endblock %}

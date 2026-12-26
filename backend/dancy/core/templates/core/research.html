@@ -1,0 +1,33 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<h1>Research</h1>
+<nav class="subnav"><a href="?tab=ownership">Ownership</a><a href="?tab=holders">Shareholders</a><a href="?tab=events">NSE announcements</a><a href="?tab=markets">Commodities</a><a href="?tab=reports">Report reader</a></nav>
+<style>.desk form{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.desk :is(input,select){padding:10px;max-width:100%;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px}.desk{overflow:auto}.desk p{overflow-wrap:anywhere}.desk table{width:100%}</style>
+<section class="card desk">
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if tab == 'ownership' %}
+<h2>Ownership by company</h2>
+<form><input name="q" value="{{ q }}" placeholder="Symbol or company"><select name="by"><option>Institutions</option><option value="insiders" {% if insiders %}selected{% endif %}>Insiders</option></select><label>Minimum % <input type="number" name="min" min="0" max="100" step="any" value="{{ minimum }}"></label><button class="btn">Filter</button></form>
+<p class="muted">{{ total }} matches · Top 100 by selected holding. Yahoo insider estimates may differ from NSE promoter disclosures.</p>
+<table><tr><th>Company</th><th>Institutions %</th><th>Insiders %</th><th>Snapshot</th></tr>
+{% for r in rows %}<tr><td><a href="/company/{{ r.company.symbol|urlencode }}/">{{ r.company.name }}</a></td><td>{{ r.institutional_holding|floatformat:2|default:"—" }}</td><td>{{ r.promoter_holding|floatformat:2|default:"—" }}</td><td>{{ r.updated_at|date:"d M Y" }}</td></tr>{% endfor %}</table>
+{% elif tab == 'holders' %}
+<h2>Institution and fund search</h2>
+<form><input type="hidden" name="tab" value="holders"><input required name="q" placeholder="NSE symbol" value="{{ q }}"><input name="name" placeholder="Holder name (optional)" value="{{ name }}"><button class="btn">Search</button></form>
+<p class="muted">Selected holders reported by Yahoo Finance. Coverage varies by company.</p>
+{% if q and not error %}<table><tr><th>Holder</th><th>Reported</th><th>Shares</th></tr>{% for holder,dt,shares in people %}<tr><td>{{ holder }}</td><td>{{ dt }}</td><td>{{ shares }}</td></tr>{% empty %}<tr><td>No matching holdings returned.</td></tr>{% endfor %}</table>{% endif %}
+{% elif tab == 'events' %}
+<h2>Exchange filings</h2><form><input type="hidden" name="tab" value="events"><input name="q" required placeholder="NSE symbol, e.g. TCS" value="{{ q }}"><button class="btn">Check filings</button></form>
+{% if q and not error %}{% for dt,title,body,url in events %}<p>{{ dt }} · <b>{{ title }}</b></p><p>{{ body }} {% if url %}<a href="{{ url }}">Read filing</a>{% endif %}</p>{% empty %}<p>{% if events == None %}NSE feed unavailable.{% else %}No recent filings returned.{% endif %}</p>{% endfor %}{% endif %}
+<p><a href="https://www.nseindia.com/companies-listing/corporate-filings-announcements">Open NSE announcements ↗</a></p>
+{% elif tab == 'markets' %}
+<h2>Commodity futures</h2><form><input type="hidden" name="tab" value="markets"><select name="q">{% for name,sym in contracts.items %}<option value="{{ name }}" {% if name == q %}selected{% endif %}>{{ name }} · {{ sym }}</option>{% endfor %}</select><select name="period"><option>1mo</option><option {% if period == '3mo' %}selected{% endif %}>3mo</option><option {% if period == '1y' %}selected{% endif %}>1y</option></select><button class="btn">Show trend</button></form>
+{% if series %}<h2>{{ q }} · USD {{ series.last|floatformat:3 }} · {{ series.change|floatformat:2 }}%</h2><p>{{ series.start }} – {{ series.end }} · Closing range {{ series.low|floatformat:3 }} to {{ series.high|floatformat:3 }}</p><svg viewBox="0 0 600 160" width="100%"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="{{ series.points }}"/></svg>{% elif q %}<p>Price history unavailable. Try again when connected.</p>{% endif %}
+<p class="muted">Yahoo Finance · USD per quotation unit · Delayed daily closes, including possible rollover effects.</p>
+{% elif tab == 'reports' %}
+<h2>Search across reports</h2><p>Text PDF (first 400 pages) or TXT · Up to 10 files, 12 MB total. Top 20 passages, maximum six per file.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<input required multiple type="file" name="report" accept=".pdf,.txt"><input required name="question" value="{{ question }}" placeholder="Revenue growth risks" maxlength="400"><label><input type="checkbox" name="ai"> Summarise with local Ollama</label><button class="btn">Analyse</button></form>
+{% if answer %}<h3>AI summary · Verify against the report</h3>{{ answer|linebreaks }}{% endif %}
+{% for score,page,part,name in hits %}<h3>{{ name }} · Page {{ page }}</h3><p>{{ part }}</p>{% empty %}{% if question and not error %}<p>No matching text. Try other keywords or a searchable PDF.</p>{% endif %}{% endfor %}
+{% endif %}</section>
+{% endblock %}

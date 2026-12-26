@@ -1,0 +1,43 @@
+<section class="card" id="updates" style="scroll-margin-top:90px">
+  <div class="row-between">
+    <h2>Data updates</h2><a href="/coverage/">View progress</a>
+    <form method="post" action="/updates/">{% csrf_token %}
+      <button class="btn" name="action" value="run" id="refreshNow" {% if schedule.busy %}disabled{% endif %}>Update all stocks</button>
+    </form>
+  </div>
+  <details class="schedule-controls"><summary>Daily schedule · {% if schedule.enabled %}{{ schedule.at }} IST{% else %}Paused{% endif %}</summary>
+  <form method="post" action="/updates/" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    {% csrf_token %}
+    <label><input type="checkbox" name="enabled" {% if schedule.enabled %}checked{% endif %}> Daily refresh</label>
+    <label>Time (IST) <input type="time" name="at" required value="{{ schedule.at }}" style="padding:7px;border:1px solid var(--line);border-radius:6px"></label>
+    <button class="btn outline" name="action" value="save">Save schedule</button>
+    <span>Next run <b id="nextRun">{{ schedule.next }}</b></span>
+  </form>
+  </details>
+  <p id="refreshMessage" role="status">{{ schedule.message }}</p>
+  <progress id="refreshProgress" style="width:100%;accent-color:var(--accent)" hidden></progress>
+  <div class="muted small">Last completed run · <span id="lastRun">{{ schedule.last }}</span></div>
+</section>
+<script>
+(() => {
+  const el=id=>document.getElementById(id);
+  async function poll(){
+    let wait=20000;
+    try {
+      const r=await fetch('/updates/',{cache:'no-store'});
+      if(!r.ok) throw Error();
+      const s=await r.json();
+      el('nextRun').textContent=s.next;
+      el('refreshMessage').textContent=s.message;
+      el('lastRun').textContent=s.last;
+      el('refreshNow').disabled=s.busy;
+      const bar=el('refreshProgress');
+      bar.hidden=!s.busy;
+      if(s.total){bar.max=s.total;bar.value=s.checked;}else bar.removeAttribute('value');
+      if(s.busy) wait=4000;
+    } catch {el('refreshMessage').textContent='Unable to reach DancY. Retrying automatically.';}
+    setTimeout(poll,wait);
+  }
+  poll();
+})();
+</script>

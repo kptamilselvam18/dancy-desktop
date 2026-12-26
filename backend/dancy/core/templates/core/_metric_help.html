@@ -1,0 +1,4 @@
+<details class="help"><summary>Available parameters</summary>
+  <div class="chips">{% for k, v in metric_list %}<button type="button" class="chip" data-insert="{{ v.0 }}">{{ v.0 }}{% if v.1 %} <span class="muted">{{ v.1 }}</span>{% endif %}</button>{% endfor %}</div>
+  <p class="muted small">Operators: &gt; &lt; &gt;= &lt;= = != + - * / ( ) AND OR NOT. Money values are in Rs Crores, ratios in %.</p>
+</details>

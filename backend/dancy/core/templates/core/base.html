@@ -1,0 +1,34 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}DancY - Stock analysis and screening tool{% endblock %}</title>
+<link rel="icon" href="{% static 'core/DancY.ico' %}">
+<link rel="stylesheet" href="{% static 'core/app.css' %}">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="{% static 'core/workspace.css' %}">
+</head>
+<body>
+{% include 'core/_nav.html' %}
+<main class="wrap">
+  {% for m in messages %}<div class="flash {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap foot">
+  NSE · Yahoo Finance · Company disclosures &nbsp; / &nbsp; Quotes may be delayed. Check dates before use.
+</footer>
+<script src="{% static 'core/app.js' %}"></script>
+<script>
+(()=>{const a=document.getElementById('myDesk');if(!a)return;
+const check=async()=>{try{const r=await fetch('/desk/inbox/',{cache:'no-store'}); if(!r.ok)return;
+const d=await r.json();a.textContent='My desk'+(d.unread?' ('+d.unread+')':'');
+if(d.unread)a.title='New alert matches';
+if(!d.checking && document.querySelector('#alerts a[href="/desk/#alerts"]')){
+  const b=document.querySelector('#alerts a[href="/desk/#alerts"]');b.textContent='Checks finished · View results';
+}}catch{}};
+setInterval(check,30000);if(location.pathname==='/desk/')setTimeout(check,2500);
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

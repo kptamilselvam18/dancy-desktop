@@ -1,0 +1,17 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block title %}Compare companies | DancY{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Compare companies</h1>
+  <form method="get" class="row"><input name="s" value="{{ symbols|join:',' }}" placeholder="NSE symbols separated by commas, e.g. TCS,INFY,WIPRO,HCLTECH" class="grow">
+    <button class="btn">Compare</button></form>
+  {% if missing %}<p class="muted small">No data yet for: {{ missing|join:', ' }} — open their company pages once to load live data.</p>{% endif %}
+</div>
+{% if symbols %}<p><a class="btn outline" href="?s={{ symbols|join:','|urlencode }}&amp;export=xlsx">Excel comparison</a> · Up to 55 stocks. Median excludes missing values.</p>
+<div class="card"><div class="scroll"><table class="tbl data">
+  <thead><tr><th>Parameter</th><th>Median</th>{% for s in symbols %}<th class="r"><a href="/company/{{ s }}/">{{ s }}</a></th>{% endfor %}</tr></thead>
+  <tbody>{% for k, label, unit, vals in rows %}
+    <tr><td>{{ label }}{% if unit %} <span class="muted small">{{ unit }}</span>{% endif %}</td>{% for v in vals %}<td class="r">{{ v|num }}</td>{% endfor %}</tr>
+  {% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

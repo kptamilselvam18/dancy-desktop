@@ -1,0 +1,1 @@
+<form class="delete" method="post" onsubmit="return confirm('Remove this saved item?')">{% csrf_token %}<input type="hidden" name="id" value="{{ item.pk }}"><button class="linkbtn" name="kind" value="delete">Remove</button></form>

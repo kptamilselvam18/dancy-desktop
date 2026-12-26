@@ -1,0 +1,50 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block content %}
+<section class="hero dashboard">
+<div class="intro"><div class="overline">NSE INDIA</div>
+<h1>Market overview</h1>
+<div class="search big" data-search><input type="search" id="find-stock" autocomplete="off" placeholder="Search by company or NSE symbol" aria-label="Search company"><kbd>/</kbd><ul class="suggest" hidden></ul></div>
+<div class="examples">Quick lookup <a href="/company/TCS/">TCS</a><a href="/company/RELIANCE/">Reliance</a><a href="/company/HDFCBANK/">HDFC Bank</a></div>
+</div>
+<div class="summarybox">
+<div class="row-between"><b>Financial snapshots</b><a href="/coverage/">View coverage →</a></div>
+<div class="bigstat">{{ universe }} <span>/ {{ listed }} stocks</span></div>
+<progress max="{{ listed|default:1 }}" value="{{ universe }}" aria-label="Stocks with a saved snapshot"></progress>
+<div class="muted small">Latest save {{ latest|date:"d M Y, H:i"|default:"pending" }} · Dates vary by stock</div>
+</div></section>
+<nav aria-label="Shortcuts" class="quicknav">
+<a href="/stocks/"><b>All stocks</b><span>Browse listings</span></a>
+<a href="/coverage/"><b>Stock reviews</b><span>Scores and filings</span></a>
+<a href="/results/"><b>Results</b><span>Quarterly changes</span></a>
+<a href="/compare/"><b>Compare</b><span>Side by side</span></a>
+<a href="/lab/"><b>Research lab</b><span>Rankings and data</span></a>
+</nav>
+{% if schedule.active %}{% include 'core/updates.html' %}{% else %}<p id="updates" class="muted small">Scheduled updates run in the desktop app.</p>{% endif %}
+<section class="indices"  id="indices"><span class="muted">Loading indices…</span></section>
+
+<section class="grid2">
+  <div class="card">
+    <h2>Popular screens</h2>
+    <ul class="list">
+      {% for slug, name, desc, q in presets %}
+      <li><a href="{% url 'preset-screen' slug %}"><b>{{ name }}</b></a><br><span class="muted">{{ desc }}</span></li>
+      {% endfor %}
+    </ul>
+    <a href="{% url 'screens' %}">Browse all screens →</a>
+  </div>
+  <div class="card">
+    <h2>3-month movers <span class="muted small">· saved returns</span></h2>
+    {% if gainers %}
+    <div class="grid2 tight">
+      <table class="tbl"><tr><th>Gainers</th><th class="r">3M %</th></tr>
+        {% for s in gainers %}<tr><td><a href="/company/{{ s.company.symbol }}/">{{ s.company.symbol }}</a></td><td class="r up">{{ s.return_3m|num:1 }}</td></tr>{% endfor %}</table>
+      <table class="tbl"><tr><th>Losers</th><th class="r">3M %</th></tr>
+        {% for s in losers %}<tr><td><a href="/company/{{ s.company.symbol }}/">{{ s.company.symbol }}</a></td><td class="r down">{{ s.return_3m|num:1 }}</td></tr>{% endfor %}</table>
+    </div>
+    {% else %}
+    <p class="muted">Open Data updates to refresh saved returns.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script>DancY.loadIndices('indices')</script>{% endblock %}

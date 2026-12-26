@@ -1,0 +1,8 @@
+{% load fmt %}
+<div class="card">
+<div class="chips"><a class="chip" href="/notebook/?symbol={{ c.symbol|urlencode }}">Notebook</a><a class="chip" href="/results/?q={{ c.symbol|urlencode }}">Results</a><a class="chip" href="/compare/?peers={{ c.symbol|urlencode }}">Detailed peers</a><a class="chip" href="/desk/?symbol={{ c.symbol|urlencode }}#lists">Add to list</a><a class="chip" href="/desk/?symbol={{ c.symbol|urlencode }}#alerts">Create alert</a><a class="chip" href="/company/{{ c.symbol|urlencode }}/excel/">Excel workbook</a><a class="chip" href="/research/?tab=reports">Analyse report</a><a class="chip" href="/desk/?symbol={{ c.symbol|urlencode }}#segments">Import segments</a></div>
+<p class="muted small">Financial history uses available Yahoo Finance periods, including saved data when offline. {% if c.statement %}Last archive change {{ c.statement.updated|date:'d M Y' }}.{% endif %}</p>
+<details style="margin-top:12px"><summary>Quick ratios · {{ c.snapshot.updated_at|date:"d M Y"|default:"Awaiting snapshot" }}</summary>
+<div class="ratios">{% for label,num,unit in quick %}<div>{{ label }} <b>{{ num|num }} {{ unit }}</b></div>{% endfor %}</div><a href="/desk/#columns">Edit ratios</a></details>
+{% if segments %}<h2 id="segments">Imported segment results</h2><div class="scroll"><table class="tbl"><tr><th>Period</th><th>Segment</th><th>Sales ₹ Cr</th><th>Profit ₹ Cr</th><th>Margin %</th></tr>{% for p,s,r,v,m in segments.value.rows %}<tr><td>{{ p }}</td><td>{{ s }}</td><td>{{ r|num }}</td><td>{{ v|num }}</td><td>{{ m|num }}</td></tr>{% endfor %}</table></div>{% endif %}
+</div>

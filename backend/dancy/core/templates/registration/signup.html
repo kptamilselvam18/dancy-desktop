@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}
+{% block title %}Sign up | {{ site_name }}{% endblock %}
+{% block content %}
+<div class="card narrow auth"><h1>Create account</h1>
+{% load socialaccount %}
+{% if google_login_available %}
+<a class="btn google" href="{% provider_login_url 'google' process='login' %}" style="display:block;text-align:center;margin-bottom:1rem">Sign up with Google</a>
+<div class="muted or" style="text-align:center;margin-bottom:1rem">or sign up with an email and password</div>
+{% endif %}
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Sign up</button></form>
+<p class="muted small">Have an account? <a href="{% url 'login' %}">Login</a></p></div>
+{% endblock %}

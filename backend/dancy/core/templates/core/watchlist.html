@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block title %}Watchlist | DancY{% endblock %}
+{% block content %}
+<div class="card"><h1>Watchlist</h1>
+{% if items %}<div class="scroll"><table class="tbl data"><thead><tr><th>Name</th><th class="r">CMP Rs</th><th class="r">P/E</th><th class="r">Mar Cap Cr</th><th class="r">ROE %</th><th class="r">ROCE %</th><th class="r">1Y %</th></tr></thead><tbody>
+{% for w in items %}{% with s=w.company.snapshot %}<tr><td><a href="/company/{{ w.company.symbol }}/">{{ w.company.name }}</a></td>
+<td class="r">{{ s.current_price|num }}</td><td class="r">{{ s.pe|num }}</td><td class="r">{{ s.market_cap|num }}</td><td class="r">{{ s.roe|num }}</td><td class="r">{{ s.roce|num }}</td><td class="r">{{ s.return_1y|num }}</td></tr>{% endwith %}{% endfor %}
+</tbody></table></div>
+<p><a class="btn outline sm" href="{% url 'compare' %}?s={% for w in items|slice:':6' %}{{ w.company.symbol }}{% if not forloop.last %},{% endif %}{% endfor %}">Compare these</a></p>
+{% else %}<p class="muted">Follow companies from their page to add them here.</p>{% endif %}
+</div>
+{% endblock %}

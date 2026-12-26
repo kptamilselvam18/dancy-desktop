@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}{% load fmt %}
+{% block content %}
+<section class="card"><h1>Quarterly results</h1>
+<p class="muted">Saved company statements · Select a reporting period or compare the latest available quarter for each company. Growth is blank when the prior value is missing or non-positive.</p>
+<form class="row" style="flex-wrap:wrap"><input class="grow" name="q" value="{{ q }}" placeholder="Company, symbol or industry"><select name="period"><option value="">Latest per stock</option>{% for p in periods %}<option {% if p == period %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+<select name="mode"><option value="">All results</option><option value="growth" {% if mode == 'growth' %}selected{% endif %}>Sales and profit up YoY</option><option value="fall" {% if mode == 'fall' %}selected{% endif %}>Profit down YoY</option></select>
+<button class="btn">Apply</button><button class="btn outline" name="export" value="xlsx">Excel</button></form>
+<p>{{ page.paginator.count }} companies · <a href="/screen/raw/?q=sales_yoy_pct%20%3E%2015%20AND%20profit_yoy_pct%20%3E%2020">Screen quarterly growth</a> · <a href="/desk/?expr=profit_yoy_pct%20%3E%2020#alerts">Create growth alert</a></p>
+<div class="scroll"><table class="tbl data"><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr>
+{% for row in page %}<tr><td><a href="/company/{{ row.0|urlencode }}/#quarters">{{ row.0 }}</a></td><td>{{ row.1 }}</td>{% for n in row|slice:"2:" %}<td class="r {% if forloop.counter > 4 %}{% if n > 0 %}up{% elif n < 0 %}down{% endif %}{% endif %}">{{ n|num }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="10">No matching reports saved. Open a company or refresh market data to collect available statements.</td></tr>{% endfor %}</table></div>
+<div class="pager">{% if page.has_previous %}<a href="?q={{ q|urlencode }}&amp;period={{ period|urlencode }}&amp;mode={{ mode|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}Page {{ page.number }} of {{ page.paginator.num_pages }}{% if page.has_next %}<a href="?q={{ q|urlencode }}&amp;period={{ period|urlencode }}&amp;mode={{ mode|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}</div></section>
+{% endblock %}

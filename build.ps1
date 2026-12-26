@@ -1,0 +1,28 @@
+Add-Type -AssemblyName System.Drawing
+$bmp=[Drawing.Bitmap]::new(128,128)
+$g=[Drawing.Graphics]::FromImage($bmp)
+$g.SmoothingMode='AntiAlias'
+$path=[Drawing.Drawing2D.GraphicsPath]::new()
+$path.AddArc(3,3,44,44,180,90)
+$path.AddArc(81,3,44,44,270,90)
+$path.AddArc(81,81,44,44,0,90)
+$path.AddArc(3,81,44,44,90,90)
+$path.CloseFigure()
+$g.FillPath([Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(128,128),[Drawing.Color]::FromArgb(82,70,225),[Drawing.Color]::FromArgb(21,24,72)),$path)
+$pen=[Drawing.Pen]::new([Drawing.Color]::White,13)
+$g.DrawLine($pen,32,26,32,102)
+$g.DrawLine($pen,31,32,60,32)
+$g.DrawLine($pen,31,96,60,96)
+$g.DrawArc($pen,28,32,64,64,-90,180)
+$line=[Drawing.Pen]::new([Drawing.Color]::FromArgb(76,243,183),9)
+$g.DrawLines($line,[Drawing.Point[]]@([Drawing.Point]::new(44,77),[Drawing.Point]::new(61,57),[Drawing.Point]::new(73,67),[Drawing.Point]::new(106,30)))
+$g.DrawLine($line,84,31,109,31)
+$g.DrawLine($line,105,28,105,52)
+$g.Dispose()
+$ico=[Drawing.Icon]::FromHandle($bmp.GetHicon())
+$f=[IO.File]::Create((Join-Path $PWD 'DancY.ico'))
+$ico.Save($f)
+$f.Close()
+$bmp.Dispose()
+$d='C:\Program Files\Microsoft Office\root\Office16\ADDINS\Microsoft Power Query for Excel Integrated\bin'
+& "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /win32icon:DancY.ico /out:DancY.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$d\Microsoft.Web.WebView2.Core.dll" "/r:$d\Microsoft.Web.WebView2.WinForms.dll" DancY.cs

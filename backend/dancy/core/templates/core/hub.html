@@ -1,0 +1,46 @@
+{% extends 'core/base.html' %}
+{% block title %}Research lab | DancY{% endblock %}
+{% block content %}
+<style>
+.lab{display:grid;gap:16px;min-width:0}.lab section{overflow:auto;padding:18px}.lab nav,.lab form{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.lab input,.lab textarea,.lab select{color:inherit;background:var(--bg);border:1px solid var(--line);padding:9px;border-radius:6px}.lab textarea{width:100%}.lab td,.lab th{white-space:nowrap;text-align:right;padding:9px;border-bottom:1px solid var(--line)}.lab table{width:100%;border-collapse:collapse}.lab td:first-child,.lab th:first-child{text-align:left}.lab summary{cursor:pointer}.lab label{display:flex;align-items:center;gap:8px}.lab p{line-height:1.6}.lab a:hover{text-decoration:underline}
+</style>
+<div class="lab">
+<nav><a class="btn" href="/lab/">Market</a><a class="btn" href="?tab=data">Filings & data</a><a class="btn" href="?tab=score">50 factors</a><a class="btn" href="?tab=auto">Automation</a></nav>
+{% if tab == 'auto' %}
+<section class="card"><h2>NSE MCP</h2><p>Market quotes and historical data · recent connection status</p>{% for server,state in mcp_status %}<p><b>{{ server }}</b> · {{ state }}</p>{% endfor %}<p>Fallback sources include NSE daily files and Yahoo Finance. Company disclosures come from filings.</p></section><section class="card"><h2>Daily refresh</h2>
+<p>Keep DancY running in the tray. Each scheduled refresh checks NSE delivery files and announcements, imports matching CSV files, updates valuations and rankings, then checks alerts. Existing CSVs are read again each run. Use the filenames in Filings & data.</p>
+<code>{{ folder }}</code>
+{% for j in jobs %}<p>{{ j.name }} · {{ j.value.status }} · {{ j.updated }}</p>{% empty %}<p>Awaiting first scheduled run with this version.</p>{% endfor %}</section>
+<section class="card"><h2>Email alerts</h2><p>For your own mailbox, set Windows environment variables DANCY_SMTP_HOST, DANCY_SMTP_USER (email address), DANCY_SMTP_PASSWORD and optionally DANCY_SMTP_PORT (587, STARTTLS). Restart the app. The latest unread batch per alert is included.</p>
+<form method="post">{% csrf_token %}<label><input type="checkbox" name="enable" {% if pref.enabled %}checked{% endif %}>Email daily matches to my SMTP account</label><button class="btn" name="action" value="mail">Save</button> {{ ready|yesno:"Configured,Missing configuration" }} {{ pref.status }}</form></section>
+<section class="card"><h2>Populate an Excel model</h2><p>Use plain cells like DANCY:pe in a trusted .xlsx file without macros or external links. Missing values produce blank cells. Recalculate formulas in Excel.</p><p><a href="?tab=auto&sample=1">Download sample workbook</a></p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<input required name="symbol" placeholder="TCS"><input required type="file" name="file" accept=".xlsx"><button class="btn" name="action" value="excel">Fill workbook</button></form></section>
+{% elif tab == 'data' %}
+<section class="card"><h2>{{ kind|title }}</h2><nav>{% for k in kinds %}<a href="?tab=data&kind={{ k }}">{{ k|title }}</a>{% endfor %}</nav>
+<p><a href="?tab=data&kind={{ kind }}&sample=1">Download {{ kind }}.csv</a> · ISO dates (YYYY-MM-DD) · {{ header }}</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}<input required type="file" name="file" accept=".csv"><button class="btn" name="action" value="upload">Import CSV</button></form>
+{% if kind == 'bhav' or kind == 'valuation' %}<p><a href="/lab/">View imported history in Market</a></p>{% else %}
+<p>Ownership changes show promoter, FII and DII percentage points. Other changes show growth since the previous observation. Flows are reported separately in ₹ crore.</p>
+<form><input type="hidden" name="tab" value="data"><input type="hidden" name="kind" value="{{ kind }}"><input name="q" value="{{ q }}" placeholder="Symbol or keyword"><button class="btn">Filter</button></form>
+{% for date,row,change in page %}<p><b>{{ date }}</b> {% for k,v in row.items %}{% if k == 'url' %}<a href="{{ v }}" target="_blank" rel="noopener noreferrer">Open filing</a>{% else %} · {{ k }} {{ v|default_if_none:"—" }}{% endif %}{% endfor %}{% if change != None %} · Change {{ change }}{% endif %}</p>{% empty %}<p>No matching records. Check Automation for feed status or import the CSV.</p>{% endfor %}
+{% endif %}</section>
+{% elif tab == 'score' %}
+<section class="card"><h2>50-factor checklist · Draft</h2><p>35 editable tests and 15 evidence questions. Ranked by confirmed passes. Missing data stays unknown.</p>
+{% if company %}<a href="?tab=score">All companies</a><h3>{{ company.name }} · {{ yes }} passed · {{ known }} assessed</h3>
+<form method="post">{% csrf_token %}{% for label,v in manual %}<label><select name="{{ forloop.counter0 }}"><option value="">Unknown</option><option value="yes" {% if v == True %}selected{% endif %}>Yes</option><option value="no" {% if v == False %}selected{% endif %}>No</option></select>{{ label }}</label>{% endfor %}<textarea name="note" placeholder="Sources and dates">{{ note }}</textarea><button class="btn" name="action" value="evidence">Save evidence</button></form>
+<table>{% for test,val in checks %}<tr><td>{{ test }}</td><td>{{ val|yesno:"Pass,Fail,Unknown" }}</td></tr>{% endfor %}</table>
+{% else %}
+<details><summary>Edit rules</summary><form method="post">{% csrf_token %}<textarea rows="36" name="rules">{{ rules }}</textarea><button class="btn" name="action" value="rules">Save rules</button><button class="btn" name="action" value="reset">Restore draft</button></form></details>
+<form><input type="hidden" name="tab" value="score"><input name="q" value="{{ q }}" placeholder="Company or industry"><button class="btn">Filter</button><a href="?tab=score&export=1&q={{ q|urlencode }}">Export Excel</a></form>
+<table><tr><th>Symbol</th><th>Company</th><th>Pass</th><th>Fail</th><th>Unknown</th><th>Assessed</th><th>Industry</th><th>Snapshot</th></tr>{% for r in page %}<tr><td><a href="?tab=score&symbol={{ r.0|urlencode }}">{{ r.0 }}</a></td>{% for v in r|slice:"1:" %}<td>{{ v|default_if_none:"—" }}</td>{% endfor %}</tr>{% endfor %}</table>{% endif %}</section>
+{% else %}
+<section class="card"><h2>Valuation history</h2><form><input name="symbol" value="{{ symbol }}" required placeholder="NSE symbol"><select name="metric">{% for k in metrics %}<option {% if k == metric %}selected{% endif %}>{{ k }}</option>{% endfor %}</select><button class="btn">Chart</button></form>
+{% if symbol %}<p><a href="?tab=score&symbol={{ symbol|urlencode }}">Review checklist</a> · <a href="?tab=data&q={{ symbol|urlencode }}">Filings</a></p>{% if vals|length > 1 %}<svg viewBox="0 0 800 160" width="100%"><polyline fill="none" stroke="#299b84" stroke-width="3" points="{{ points }}"/></svg>{% endif %}<p>{% for d,v in vals %}{{ d }} · {{ v|floatformat:2 }} &nbsp; {% empty %}No saved observations.{% endfor %}</p>{% endif %}</section>
+<section class="card"><h2>Market strength</h2><p>{{ page.paginator.count }} matching histories · {{ total }} listings. RS ranks 252-session price returns from 1 to 99 among peers with the same last date. Delivery is volume weighted. Blank cells indicate missing history.</p>
+<form><input name="q" value="{{ q }}" placeholder="Filter symbols"><button class="btn">Search</button></form>
+<table><tr><th>Symbol</th><th>As of</th><th>RS</th><th>Peers</th><th>Close</th><th>1Y %</th><th>RSI 14</th><th>DMA 50</th><th>DMA 200</th><th>Volatility %</th><th>Delivery %</th><th>5D %</th><th>21D %</th></tr>
+{% for s,r in page %}<tr><td><a href="?symbol={{ s|urlencode }}">{{ s }}</a></td><td>{{ r.trade_date }}</td><td>{{ r.rs_rank }}</td><td>{{ r.cohort }}</td><td>{{ r.close_price }}</td><td>{{ r.return_252d|floatformat:2 }}</td><td>{{ r.rsi14|floatformat:1 }}</td><td>{{ r.dma50|floatformat:2 }}</td><td>{{ r.dma200|floatformat:2 }}</td><td>{{ r.volatility_pct|floatformat:1 }}</td><td>{{ r.delivery_1d|floatformat:1 }}</td><td>{{ r.delivery_5d|floatformat:1 }}</td><td>{{ r.delivery_21d|floatformat:1 }}</td></tr>{% endfor %}</table></section>
+{% endif %}
+{% if page.paginator.num_pages > 1 %}<nav>{% if page.has_previous %}<a href="?{{ params }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}{{ page.number }} / {{ page.paginator.num_pages }}{% if page.has_next %}<a href="?{{ params }}&page={{ page.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+<details><summary>Query and Excel field names</summary>{{ fields|join:", " }}</details></div>
+{% endblock %}
