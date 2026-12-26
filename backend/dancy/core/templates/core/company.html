@@ -1,8 +1,7 @@
 {% extends 'core/base.html' %}
 {% block title %}{{ c.name }} share price | DancY{% endblock %}
 {% block content %}
-<nav class="subnav"><a href="/research/?tab=events&amp;q={{ c.symbol|urlencode }}">NSE filings</a>
-  <a href="/financials/{{ c.symbol|urlencode }}/?live=1">Detailed financials</a><a href="#top">Summary</a><a href="#chart">Chart</a><a href="#analysis">Analysis</a><a href="#brief">Business review</a><a href="/financials/{{ c.symbol|urlencode }}/?live=1#half">Half yearly</a><a href="/financials/{{ c.symbol|urlencode }}/?live=1#insights">Insights</a><a href="#peers">Peers</a>
+<nav class="subnav"><a href="#top">Summary</a><a href="#chart">Chart</a><a href="#analysis">Analysis</a><a href="#peers">Peers</a>
   <a href="#quarters">Quarters</a><a href="#profit_loss">Profit &amp; Loss</a><a href="#balance_sheet">Balance Sheet</a>
   <a href="#cash_flow">Cash Flows</a><a href="#ratios">Ratios</a><a href="#investors">Investors</a><a href="#documents">Documents</a>
 </nav>
@@ -21,7 +20,8 @@
         <a class="btn outline" href="{% url 'export-csv' c.symbol %}">CSV</a>
       </div>
     </div>
-    <div class="cols">
+    <div class="companylinks"><a href="/research/?tab=events&amp;q={{ c.symbol|urlencode }}">NSE filings</a>
+  <a href="/financials/{{ c.symbol|urlencode }}/?live=1">Detailed financials</a><a href="#brief">Business review</a><a href="/financials/{{ c.symbol|urlencode }}/?live=1#half">Half yearly</a><a href="/financials/{{ c.symbol|urlencode }}/?live=1#insights">Insights</a></div><div class="cols">
       <div class="about"><h3>About</h3><p id="about" class="muted">Loading live data…</p></div>
       <ul class="ratios" id="topRatios"></ul>
     </div>

@@ -86,3 +86,13 @@ document.querySelectorAll('[data-search]').forEach((box) => {
  for(const a of document.querySelectorAll('.coveragepage a.btn'))if(a.pathname==='/coverage/'&&new URL(a.href).searchParams.get('kind')===kind)a.setAttribute('aria-current','page');
  for(const td of document.querySelectorAll('.coveragepage td'))if(td.textContent.trim()==='✓')td.classList.add('present');
 })();
+
+function showUpdatePanel(){
+  const panel=document.querySelector('.marketfold');
+  if(panel && location.hash==='#updates'){
+    panel.open=true;
+    document.getElementById('updates')?.scrollIntoView();
+  }
+}
+window.addEventListener('hashchange',showUpdatePanel);
+window.addEventListener('DOMContentLoaded',showUpdatePanel);
