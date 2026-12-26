@@ -48,10 +48,18 @@
 <tr class="highlight"><td>Median · {{ core }} co.</td>{% for v in median %}<td>{{ v }}</td>{% endfor %}</tr></tbody></table></div>
 <form class="finrow"><input type="hidden" name="basis" value="{{ basis }}">{% if not ref %}<input type="hidden" name="live" value="1">{% endif %}<input name="add" placeholder="NSE symbols, comma separated" value="{{ add }}" size="30"><button class="btn outline">+ Add peer</button></form>
 <div id="transpose" class="pane" hidden></div></section>
+{% if not ref %}
+<div class="finrow small muted">
+{% if origin %}<a href="{{ origin.value.url }}" target="_blank" rel="noopener">Consolidated source &nearr;</a>{% endif %}
+{% if basis == 'archive' %}<button type="button" class="btn outline" id="fetchStatements">Refresh statements</button>
+<span role="status" id="statementStatus"></span>
+{% elif archive %}<a href="?{{ params }}&basis=archive#results">View saved financials</a>{% endif %}
+</div>
+{% endif %}
 <section id="results" class="card"><div class="finrow between"><h2>Financial statements</h2><div class="switch">
 {% if not ref %}<a class="{% if basis == 'archive' %}active{% endif %}" href="?{{ params }}&basis=archive#results">Saved data</a>{% endif %}
 <a class="{% if basis == 'consolidated' %}active{% endif %}" href="?{{ params }}&basis=consolidated#results">Consolidated</a><a class="{% if basis == 'standalone' %}active{% endif %}" href="?{{ params }}&basis=standalone#results">Standalone</a></div></div>
-<div class="small muted">₹ crore unless indicated · {% if basis == 'archive' %}Provider basis unspecified{% else %}{{ basis|title }}{% endif %} · Expand a row to see absolute changes from the previous column. A dash indicates unavailable data.</div></section>
+<div class="small muted">₹ crore unless indicated · {% if basis == 'archive' %}{% if origin and archive.tables == origin.value.tables %}Consolidated{% else %}Provider basis unspecified{% endif %}{% else %}{{ basis|title }}{% endif %} · Expand a row to see absolute changes from the previous column. A dash indicates unavailable data.</div></section>
 {% for t in sections %}
 {% if t.key == 'year' %}<section class="card" id="insights"><div class="finrow between"><h2>Operating insights</h2><div class="finrow"><button class="btn" id="annual">Yearly</button><button class="btn outline" id="quarterly">Quarterly</button></div></div>
 <p class="small muted">Only reported values appear here. Company-level highlights without a date are excluded from the time series.</p>
@@ -80,6 +88,28 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script>
+(()=>{
+ const btn=document.getElementById('fetchStatements'),msg=document.getElementById('statementStatus');
+ if(!btn)return;
+ btn.onclick=async()=>{
+  btn.disabled=true;
+  msg.textContent='Checking for financial statements...';
+  try{
+   const response=await fetch('/api/company/{{ sym|urlencode }}/financials/',{cache:'no-store'});
+   if(!response.ok)throw Error();
+   const tables=await response.json();
+   if(!Object.values(tables).some(t=>t?.periods?.length && t?.rows?.length))throw Error();
+   {% if not archive %}location.reload();{% else %}
+   if(response.headers.get('X-Archive-Changed')==='yes')location.reload();
+   else msg.textContent='No newer statements retrieved. Showing saved periods.';
+   {% endif %}
+  }catch{msg.textContent='Could not retrieve statements. Check your connection or retry later.'}
+  finally{btn.disabled=false;}
+ };
+ {% if not archive %}btn.click();{% endif %}
+})();
+</script>
 <script>
 (()=>{
 const el=id=>document.getElementById(id), grid=el('peergrid'), boxes=[...el('choices').querySelectorAll('input')];

@@ -79,6 +79,11 @@ def detail(request,symbol):
     if basis not in ('archive','consolidated','standalone'):basis='archive'
     archive=getattr(c,'statement',None)
     tables=marine.TABLES if ref and basis=='consolidated' else archive.tables if archive and basis=='archive' else {}
+    origin = market.records('statement_origin').filter(name=sym).first() if c else None
+    if origin and basis=='consolidated':
+        tables = origin.value['tables']
+    daily = market.records('daily').filter(name=sym).first() if c else None
+    points = daily.value.get('points',[]) if daily else []
     derived=False
     if tables.get('quarters') and not tables.get('half'):
         half=half_year(tables['quarters'])
@@ -118,6 +123,11 @@ def detail(request,symbol):
         snap=getattr(c,'snapshot',None)
         m=snap.as_dict() if snap else {}
         tiles=[('Share price',fmt(m.get('current_price')),'₹ · saved snapshot')]
+        snapshot=getattr(c,'snapshot',None)
+        if snapshot:
+            tiles[0]=('Saved price',fmt(snapshot.current_price),snapshot.updated_at.date().isoformat())
+        if points and (not snapshot or points[-1][0]>=snapshot.updated_at.date().isoformat()):
+            tiles[0]=('Closing price',fmt(points[-1][1]),'INR | '+points[-1][0])
         for k,u in metrics:
             v,day=operating.get((sym,k,u),(None,None))
             if v!=None:tiles.append((k,fmt(v),u+' · '+day))
@@ -177,4 +187,4 @@ def detail(request,symbol):
     params=request.GET.copy()
     for k in ['basis','export','sample']:params.pop(k,None)
     docs=[(r['date'],r) for r in review['files']]
-    return render(request,'core/financial.html',dict(brief=review,sym=sym,name=name,ref=ref,c=c,basis=basis,archive=archive,params=params.urlencode(),add=','.join(filter(None,extra)),cols=cols,tiles=tiles,derived=derived,peers=[(s,n,list(map(fmt,v))) for s,n,v in peers],core=core,median=list(map(fmt,med)),sections=sections,growth=growth,sales=sales,docs=docs,header=HEADER,flag=desk.items(request).filter(kind='financial_flag',name=sym).first()))
+    return render(request,'core/financial.html',dict(origin=origin,brief=review,sym=sym,name=name,ref=ref,c=c,basis=basis,archive=archive,params=params.urlencode(),add=','.join(filter(None,extra)),cols=cols,tiles=tiles,derived=derived,peers=[(s,n,list(map(fmt,v))) for s,n,v in peers],core=core,median=list(map(fmt,med)),sections=sections,growth=growth,sales=sales,docs=docs,header=HEADER,flag=desk.items(request).filter(kind='financial_flag',name=sym).first()))

@@ -171,7 +171,12 @@ def peers(c):
 
 def financials(request, symbol):
     c = _company(symbol)
-    return JsonResponse(data.get_financials(c.yahoo_symbol) or {})
+    saved = getattr(c,'statement',None)
+    old = saved.tables if saved else {}
+    tables = data.get_financials(c.yahoo_symbol) or old
+    response = JsonResponse(tables)
+    response['X-Archive-Changed'] = 'yes' if tables != old else 'no'
+    return response
 
 
 def chart(request, symbol):
