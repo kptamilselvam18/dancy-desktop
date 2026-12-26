@@ -12,7 +12,18 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 static class Boot {
-    public static readonly string Dir=AppDomain.CurrentDomain.BaseDirectory;
+    static bool HasBackend(string root){
+        return File.Exists(Path.Combine(root,"backend","desktop.py")) &&
+               File.Exists(Path.Combine(root,"backend","dancy","settings.py"));
+    }
+    static string Locate([System.Runtime.CompilerServices.CallerFilePath] string source=""){
+        string local=AppDomain.CurrentDomain.BaseDirectory;
+        if(HasBackend(local))return local;
+        string installed=Path.GetDirectoryName(source);
+        if(!String.IsNullOrEmpty(installed) && HasBackend(installed))return installed;
+        return local;
+    }
+    public static readonly string Dir=Locate();
     public static readonly string Lib=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Microsoft Office\root\Office16\ADDINS\Microsoft Power Query for Excel Integrated\bin");
     public static bool test;
     public static void Report(string msg){
@@ -20,6 +31,11 @@ static class Boot {
     }
     [STAThread] static void Main(string[] args){
         test=Array.IndexOf(args,"--check")>=0;
+        if(!HasBackend(Dir)){
+            Environment.ExitCode=2;
+            if(!test)MessageBox.Show("DancY needs the backend folder. Open DancY.exe from the complete installation folder or rebuild it there.","DancY");
+            return;
+        }
         AppDomain.CurrentDomain.AssemblyResolve+=(s,e)=>{
             string name=new AssemblyName(e.Name).Name;
             if(name!="Microsoft.Web.WebView2.Core" && name!="Microsoft.Web.WebView2.WinForms")return null;
@@ -147,7 +163,7 @@ class Desk:Form {
                 }
             };
             Boot.Report("Opening home");Go("");
-        }catch(Exception ex){Fail(ex.ToString());}
+        }catch(Exception ex){Boot.Report(ex.ToString());Fail(ex.Message);}
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         closing=true;timer.Stop();tray.Visible=false;tray.Dispose();
