@@ -176,7 +176,24 @@ def financials(request, symbol):
 
 def chart(request, symbol):
     c = _company(symbol)
-    h = data.get_history(c.yahoo_symbol, request.GET.get('period', '1y'))
+    from .market import records
+    import pandas as pd
+    period = request.GET.get('period', '1y')
+    days = {'1mo':31,'6mo':183,'1y':366,'3y':1096,'5y':1827,'10y':3653,'max':None}
+    if period not in days:
+        period = '1y'
+    row = records('daily').filter(name=c.symbol).first()
+    points = row.value.get('points', []) if row else []
+    h = data.get_history(c.yahoo_symbol, period)
+    if len(points) >= 2 and (not h or not h.get('dates') or h['dates'][-1] < points[-1][0] or len(h['dates']) < 2):
+        frame = pd.DataFrame([p[:3] for p in points], columns=['dates','close','volume']).sort_values('dates')
+        for n in (50,200):
+            frame['dma'+str(n)] = frame.close.rolling(n).mean()
+        if days[period]:
+            cutoff = pd.Timestamp(frame.dates.iloc[-1]) - pd.Timedelta(days=days[period])
+            frame = frame[frame.dates >= cutoff.date().isoformat()]
+        h = {key:[data.clean(v) for v in frame[key]] for key in ('close','volume','dma50','dma200')}
+        h.update(dates=frame.dates.tolist(), saved=True)
     if not h:
         raise Http404('No price history')
     return JsonResponse(h)

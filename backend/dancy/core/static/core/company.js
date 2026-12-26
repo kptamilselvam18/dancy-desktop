@@ -113,7 +113,45 @@
       <span class="muted small" style="float:right">${esc(a.date)}</span></li>`).join('') : '<li class="muted">No dividends or splits on record.</li>';
   }
 
-  let chart;
+  let chart, chartRequest=0;
+  function drawLocal(canvas,h,message,caption){
+    const ctx=canvas.getContext('2d'), last=h.close.length-1;
+    const lines=[[h.close,css('--accent')],[h.dma50,'#f59e0b'],[h.dma200,'#10b981']];
+    const prices=lines.flatMap(([values])=>values.filter(Number.isFinite));
+    const low=Math.min(...prices),high=Math.max(...prices),span=high-low||1;
+    const volume=Math.max(1,...h.volume.filter(Number.isFinite));
+    let w;
+    function draw(i){
+      const scale=window.devicePixelRatio||1;
+      w=Math.max(120,canvas.parentElement.clientWidth-78);
+      canvas.style.width='100%';canvas.style.height='100%';
+      canvas.width=(w+78)*scale;canvas.height=300*scale;
+      ctx.scale(scale,scale);ctx.font='12px Segoe UI';
+      const x=j=>8+j*w/last,y=v=>215-195*(v-low)/span;
+      for(let j=0;j<=4;j++){
+        const v=low+span*j/4;
+        ctx.fillStyle=css('--line');ctx.fillRect(8,y(v),w,1);
+        ctx.fillStyle=css('--muted');ctx.fillText(fmt(v,1),w+14,y(v)+4);
+      }
+      ctx.fillText(h.dates[0],8,292);ctx.fillText(h.dates[last],w-55,292);
+      ctx.fillStyle='rgba(130,140,165,.45)';
+      h.volume.forEach((v,j)=>ctx.fillRect(x(j),270,Math.max(1,w/last*.7),-42*v/volume));
+      for(const [values,color] of lines){
+        ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=values===h.close?2:1.4;
+        values.forEach((v,j)=>{if(Number.isFinite(v))ctx.lineTo(x(j),y(v));});ctx.stroke();
+      }
+      if(Number.isInteger(i)){
+        ctx.fillStyle=css('--muted');ctx.fillRect(x(i),12,1,258);
+        message.textContent=h.dates[i]+' | INR '+fmt(h.close[i])+' | Volume '+fmt(h.volume[i])+' | 50 DMA '+fmt(h.dma50[i])+' | 200 DMA '+fmt(h.dma200[i]);
+      }else message.textContent=caption;
+    }
+    const observer=new ResizeObserver(()=>draw());
+    observer.observe(canvas.parentElement);
+    canvas.onpointermove=e=>draw(Math.max(0,Math.min(last,Math.round((e.offsetX-8)*last/w))));
+    canvas.onpointerleave=()=>draw();
+    draw();
+    return {destroy(){observer.disconnect();canvas.onpointermove=canvas.onpointerleave=null;ctx.clearRect(0,0,canvas.width,canvas.height);canvas.removeAttribute('style');}};
+  }
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   async function loadChart(period) {
     const canvas = $('priceChart');
@@ -122,14 +160,20 @@
       message = document.createElement('p'); message.id='chartNotice';
       canvas.before(message);
     }
-    message.textContent = '';
+    const request=++chartRequest;
+    message.textContent='Loading price history...';
     let h;
     try { h = await json(api('chart/?period=' + period)); } catch (e) { h=null; }
-    if(!h?.close?.length || !window.Chart){
-      if(chart) {chart.destroy();chart=null;}
-      message.textContent='Chart unavailable. Check the data connection and try again.';
+    if(request!==chartRequest)return;
+    if(chart){chart.destroy();chart=null;}
+    canvas.parentElement.hidden=!(h?.close?.length>=2);
+    if(canvas.parentElement.hidden){
+      message.textContent='No saved price series available. Select a period to retry the live feed.';
       return;
     }
+    const caption=(h.saved?'Saved history (available dates only)':'Price history')+' | '+h.dates[0]+' to '+h.dates.at(-1);
+    message.textContent=caption;
+    if(!window.Chart){chart=drawLocal(canvas,h,message,caption);return;}
     const line = (data, color, w) => ({ type: 'line', data, borderColor: color, borderWidth: w, pointRadius: 0, yAxisID: 'y', spanGaps: true, tension: 0.1 });
     const cfg = {
       data: { labels: h.dates, datasets: [
