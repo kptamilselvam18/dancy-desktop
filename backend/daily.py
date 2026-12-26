@@ -133,6 +133,8 @@ def start():
         threading.Thread(target=monitor,name='DancY daily refresh',daemon=True).start()
 
 def fetch(company):
+    from dancy.core.coverage import yield_to_page
+    yield_to_page()
     from dancy.core import data
     from dancy.core.management.commands.refresh_snapshots import _one
     from django.db import close_old_connections

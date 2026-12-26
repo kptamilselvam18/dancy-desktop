@@ -110,10 +110,23 @@ def indices(request):
 
 def quote(request, symbol):
     c = _company(symbol)
-    return JsonResponse({'symbol': c.symbol, 'quote': data.get_quote(c.yahoo_symbol)})
+    if request.GET.get('priority')!='1':
+        return JsonResponse({'symbol': c.symbol, 'quote': data.get_quote(c.yahoo_symbol)})
+    data._local.fresh=True
+    try:
+        return JsonResponse({'symbol':c.symbol,'quote':data.get_quote(c.yahoo_symbol,fast=True)})
+    finally:
+        data._local.__dict__.clear()
 
 
 def summary(request, symbol):
+    from . import coverage
+    try:
+        return _summary(request,symbol)
+    finally:
+        coverage.release(request.GET.get('ticket'))
+
+def _summary(request, symbol):
     c = _company(symbol)
     ys = c.yahoo_symbol
     info = data.get_info(ys) or {}
@@ -173,7 +186,12 @@ def financials(request, symbol):
     c = _company(symbol)
     saved = getattr(c,'statement',None)
     old = saved.tables if saved else {}
-    tables = data.get_financials(c.yahoo_symbol) or old
+    if request.GET.get('priority')=='1':
+        data._local.fresh=True
+    try:
+        tables = data.get_financials(c.yahoo_symbol) or old
+    finally:
+        data._local.__dict__.clear()
     response = JsonResponse(tables)
     response['X-Archive-Changed'] = 'yes' if tables != old else 'no'
     return response

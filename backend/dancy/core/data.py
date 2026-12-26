@@ -39,7 +39,7 @@ def cached(key, ttl, fn):
     if fresh and key.startswith('info:') and getattr(_local,'key',None)==key:
         return _local.info
     if val is None:
-        yahoo=key.split(':',1)[0] in ('info','quote','hist','stmts','holders','actions','news','named','future')
+        yahoo=key.split(':',1)[0] in ('info','quote','quick','hist','stmts','holders','actions','news','named','future')
         if yahoo and limited():
             return None
         try:
@@ -62,18 +62,22 @@ def get_info(ysym):
                   lambda: yf.Ticker(ysym).info or None)
 
 
-def get_quote(ysym):
+def get_quote(ysym, fast=False):
     """Fast-changing price fields (short cache)."""
     if ysym.endswith('.NS'):
         from . import nse_mcp
-        primary=nse_mcp.quote(ysym[:-3])
+        primary=nse_mcp.quote(ysym[:-3], refresh=True) if fast else nse_mcp.quote(ysym[:-3])
         if primary:
+            if fast:return primary
             if not primary.get('high_52w') or not primary.get('low_52w'):
                 primary.update(nse_mcp.range52(ysym[:-3]))
             return primary
     def fetch():
         fi = yf.Ticker(ysym).fast_info
         price, prev = clean(fi.last_price), clean(fi.previous_close)
+        if fast and price is not None:
+            return dict(price=price,prev_close=prev,change=price-prev if prev else None,
+                        change_pct=(price/prev-1)*100 if prev else None)
         if price is None:
             return None
         return {
@@ -85,7 +89,7 @@ def get_quote(ysym):
             'market_cap': clean(fi.market_cap),
             'volume': clean(fi.last_volume),
         }
-    return cached(f'quote:{ysym}', settings.QUOTE_TTL, fetch)
+    return cached(f'quick:{ysym}' if fast else f'quote:{ysym}', settings.QUOTE_TTL, fetch)
 
 
 def get_history(ysym, period='1y'):

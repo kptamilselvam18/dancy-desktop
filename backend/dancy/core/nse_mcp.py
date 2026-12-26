@@ -90,8 +90,8 @@ def num(d,*keys):
             if math.isfinite(x):return x
         except (KeyError,ValueError):pass
 
-def quote(sym):
-    hit=cache.get('nseprice:'+sym)
+def quote(sym, refresh=False):
+    hit=None if refresh else cache.get('nseprice:'+sym)
     if hit:return hit
     raw=live.read(['cm_get_stock_quote'],{'symbol':sym})
     if not raw:return

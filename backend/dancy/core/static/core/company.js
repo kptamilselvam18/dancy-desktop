@@ -229,17 +229,48 @@
   }, 60000);
 
   (async function main() {
+    const status=$('refresh-stock');
+    const initial=JSON.parse($('initial-stock').textContent);
+    const savedTables=JSON.parse($('initial-statements').textContent);
+    const showTables=f=>document.querySelectorAll('[data-table]').forEach(el=>renderTable(el,f?.[el.dataset.table]));
+    const quoteRequest=json(api('quote/?priority=1'));
+    if(initial){
+      window._lastSummary=initial;
+      renderHeader(initial);renderRatios(initial);
+    }
+    if(savedTables)showTables(savedTables);
+    let latest;
+    quoteRequest.then(({quote})=>{
+      if(!quote)return;
+      latest=quote;
+      const d=window._lastSummary;
+      if(d){
+        d.quote=quote;d.metrics.current_price=quote.price;
+        renderHeader(d);renderRatios(d);
+      }else{
+        $('price').textContent=rs(quote.price);
+        $('asof').textContent=quote.asof||'Quote received';
+      }
+      status.textContent='Quote received';
+    }).catch(()=>{});
+    // Allow the priority quote to populate the NSE cache without blocking other panels.
+    const summary=Promise.race([quoteRequest.catch(()=>null),new Promise(resolve=>setTimeout(resolve,1500))])
+      .then(()=>json(api('?ticket='+encodeURIComponent(app.dataset.ticket))));
+    json(api('financials/?priority=1')).then(f=>{
+      if(Object.keys(f).length || !savedTables)showTables(f);
+    }).catch(()=>{if(!savedTables)showTables({});});
     loadChart('1y');
-    json(api('financials/')).then((f) => {
-      document.querySelectorAll('[data-table]').forEach((el) => renderTable(el, f[el.dataset.table]));
-    }).catch(() => document.querySelectorAll('[data-table]').forEach((el) => (el.innerHTML = '<p class="muted">Financials unavailable right now.</p>')));
-    json(api('documents/')).then(renderDocs).catch(() => {});
+    json(api('documents/')).then(renderDocs).catch(()=>{});
     try {
-      const d = await json(api(''));
-      window._lastSummary = d;
-      renderHeader(d); renderRatios(d); renderGrowth(d.growth); renderPeers(d); renderHolders(d.holders); setupUser(d);
-    } catch (e) {
-      $('about').textContent = 'Could not load live data: ' + e.message + ' Please retry in a minute.';
+      const d=await summary;
+      const fallback=!!d.quote.saved;
+      if(latest){d.quote=latest;d.metrics.current_price=latest.price;}
+      window._lastSummary=d;
+      renderHeader(d);renderRatios(d);renderGrowth(d.growth);renderPeers(d);renderHolders(d.holders);setupUser(d);
+      status.textContent=fallback?(latest?'Saved fundamentals':'Showing saved data'):'';
+    } catch(e) {
+      status.textContent=initial?'Refresh failed. Saved figures available.':'Financial data unavailable';
+      $('about').textContent='Could not refresh financial details. Try again later.';
     }
   })();
 })();

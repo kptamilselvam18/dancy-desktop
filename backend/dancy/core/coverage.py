@@ -12,6 +12,37 @@ _queue = deque()
 _attempts = {}
 _state = dict(running=False, attempted=0, updated=0, message='')
 
+# The newest stock page gets a bounded head start over bulk workers.
+_turn = threading.Condition()
+_deadline = 0
+_ticket = None
+
+def prioritize():
+    import uuid
+    global _deadline, _ticket
+    if not enabled:
+        return ''
+    with _turn:
+        _ticket = uuid.uuid4().hex
+        _deadline = time.monotonic() + 20
+        return _ticket
+
+def release(ticket):
+    global _deadline
+    with _turn:
+        if ticket and ticket == _ticket:
+            _deadline = 0
+            _turn.notify_all()
+
+def yield_to_page():
+    with _turn:
+        stop = time.monotonic() + 20
+        while True:
+            remaining = min(stop, _deadline) - time.monotonic()
+            if remaining <= 0:
+                return
+            _turn.wait(remaining)
+
 def status():
     with _lock:
         return dict(_state, queued=len(_queue))
@@ -48,6 +79,7 @@ def _work():
             import daily
             if limited() or daily._busy.locked():
                 raise ConnectionError
+            yield_to_page()
             company=Company.objects.filter(pk=pk).first()
             success=bool(company and _one(company)[1] is True)
             with _lock:

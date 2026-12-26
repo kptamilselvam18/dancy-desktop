@@ -10,6 +10,33 @@ class ApiTests(TestCase):
         Snapshot.objects.create(company=self.company, market_cap=100, pe=12,
                                 current_price=50, profit_growth=15)
 
+    def test_priority_price(self):
+        from unittest.mock import patch
+        from . import data
+        with patch('dancy.core.nse_mcp.quote',return_value={'price':51}) as quote, patch('dancy.core.nse_mcp.range52') as extra:
+            response=self.client.get('/api/company/TEST/quote/?priority=1')
+            self.assertEqual(response.json()['quote']['price'],51)
+            quote.assert_called_once_with('TEST',refresh=True)
+            extra.assert_not_called()
+            self.assertFalse(getattr(data._local,'fresh',False))
+
+    def test_last_page_holds_priority(self):
+        from unittest.mock import patch
+        from . import coverage
+        from threading import Event,Thread
+        with patch.object(coverage,'enabled',True):
+            first=coverage.prioritize()
+            latest=coverage.prioritize()
+            done=Event()
+            worker=Thread(target=lambda:(coverage.yield_to_page(),done.set()),daemon=True)
+            worker.start()
+            try:
+                coverage.release(first)
+                self.assertFalse(done.wait(.1))
+            finally:
+                coverage.release(latest)
+            self.assertTrue(done.wait(2))
+
     def test_search_and_screen(self):
         self.assertEqual(self.client.get('/api/search/?q=TEST').json()['results'][0]['symbol'], 'TEST')
         response = self.client.get('/api/screen/?q=pe%20%3C%2020')

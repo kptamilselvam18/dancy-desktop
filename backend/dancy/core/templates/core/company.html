@@ -6,13 +6,15 @@
   <a href="#cash_flow">Cash Flows</a><a href="#ratios">Ratios</a><a href="#investors">Investors</a><a href="#documents">Documents</a>
 </nav>
 
-<div id="app"  data-symbol="{{ c.symbol }}" data-auth="{{ user.is_authenticated|yesno:'1,0' }}">
+{{ initial|json_script:"initial-stock" }}
+{{ c.statement.tables|json_script:"initial-statements" }}
+<div id="app" data-ticket="{{ ticket }}"  data-symbol="{{ c.symbol }}" data-auth="{{ user.is_authenticated|yesno:'1,0' }}">
   <section class="card" id="top">
     <div class="head">
       <div>
         <h1 id="name">{{ c.name }}</h1>
         <div class="price-line"><span id="price" class="price">…</span> <span id="chg"></span>
-          <span class="muted small" id="asof"></span></div>
+          <span class="muted small" id="asof"></span> <span class="small muted" role="status" id="refresh-stock">Checking for updates...</span></div>
         <div class="muted small" id="tags">NSE: {{ c.symbol }}{% if c.isin %} · ISIN {{ c.isin }}{% endif %}</div>
       </div>
       <div class="actions">
@@ -69,5 +71,5 @@
 {% endblock %}
 {% block scripts %}
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-{% load static %}<script src="{% static 'core/company.js' %}?v=local2"></script>
+{% load static %}<script src="{% static 'core/company.js' %}?v=priority1"></script>
 {% endblock %}

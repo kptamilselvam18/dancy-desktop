@@ -59,13 +59,23 @@ def company(request, symbol):
     if symbol.upper().replace(' ','')=='ABSMARINE' and not Company.objects.filter(symbol=symbol.upper()).exists():
         return redirect('/financials/ABSMARINE/')
     c = get_object_or_404(Company, symbol=symbol.upper())
+    from . import coverage, analysis
+    ticket=coverage.prioritize()
+    saved=None
+    if hasattr(c,'snapshot'):
+        m=c.snapshot.as_dict()
+        pros,cons=analysis.pros_cons(m)
+        saved=dict(symbol=c.symbol,name=c.name,isin=c.isin,sector=c.sector,industry=c.industry,
+                   face_value=c.face_value,metrics=m,pros=pros,cons=cons,
+                   quote=dict(price=m.get('current_price'),saved=c.snapshot.updated_at.isoformat()),
+                   about='Showing saved figures while checking for updates.')
     funcs,labels,selected=desk.options(request)
     from .periods import metrics
     qmetrics=metrics(c.statement.tables.get('quarters')) if hasattr(c,'statement') else {}
     from .checklist import extras
     values=desk.values(getattr(c,'snapshot',None),funcs,qmetrics,extras().get(c.symbol))
     quick=[(labels[k][0],values[k],labels[k][1]) for k in selected or list(labels)]
-    return render(request,'core/company.html',{'c':c,'brief':brief.panel(c.symbol,c),'quick':quick,
+    return render(request,'core/company.html',{'ticket':ticket,'initial':saved,'c':c,'brief':brief.panel(c.symbol,c),'quick':quick,
         'segments':desk.items(request).filter(kind='segments',name=c.symbol).first()})
 
 
